@@ -20,7 +20,7 @@ The rules for Brazil, Canada, India (the Bengal regulation of 1825) and the Phil
 
 - **Drag the square.** One reading covers 3.6 km around the field, so every place in the picture already has its forty years.
 - **See the whole bank.** All the land the river took, and all it gave back, year by year in hectares.
-- **Try your own river.** Search for a town, use your phone's position, or tap the map. A fresh field took 10 to 30 seconds in our tests, and a first answer shows after a few.
+- **Try your own river.** Search for a town, use your phone's position, or tap the map. A fresh field took 10 to 40 seconds in our tests, and a first answer shows after a few.
 - **Take it away.** A letter to a land office in English, Bangla or Spanish, a page of evidence, a link and a table of every reading.
 
 ## Try it
