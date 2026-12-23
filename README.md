@@ -33,7 +33,7 @@ The four examples at the top of the page open at once from pictures saved in `ex
 
 ## How well it works
 
-- **Dates:** on one reach of the Jamuna, two different satellites (Landsat and Sentinel-2) gave the same winter of loss for 98.0% of the land that both call lost. They agree on *whether* land was lost in only 68% of cases, which is why the page refuses so often.
+- **Dates:** on a 14 by 15 km reach of the Jamuna, the date engine was run on two different satellites, Landsat and Sentinel-2, for the winters 2017 to 2026, in blocks of about one hectare. For the land that both call lost, they gave the same winter for 90.6% of it and were within one winter for 96.3%. They agreed on *whether* land was lost in 78.5% of cases, which is one reason the page refuses so often.
 - **Washed away or new bed:** checked by eye on 40 fields on five rivers. The final rule made no wrong confident claim on any of them, and said "cannot tell" on 18. The details, and what the check does not show, are in [docs/checked-by-eye.md](docs/checked-by-eye.md).
 
 ## Limits
