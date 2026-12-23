@@ -8,7 +8,8 @@ const $ = id => document.getElementById(id);
 const EXAMPLES = [
   ['Jamuna, Bangladesh', 24.1727, 89.7928, 'bd'],
   ['Ucayali, Peru', -8.5216, -74.2956, 'none'],
-  ['Cagayan, Philippines', 17.6698, 121.7113, 'ph']
+  ['Cagayan, Philippines', 17.6698, 121.7113, 'ph'],
+  ['Missouri, United States', 42.7498, -96.9794, 'us']
 ];
 let pictures = [], shown = 0, timer = null, run = 0;
 
