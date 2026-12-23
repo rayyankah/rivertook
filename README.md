@@ -16,8 +16,10 @@ The rules for Canada and the Philippines are also included. Anywhere else, the p
 You need Node 20.11 or newer. There is nothing to install and no key.
 
     npm start      # then open http://localhost:8123
-    npm test       # 15 tests
+    npm test       # 24 tests, including about 8,000 random cases
     npm run field -- 24.1727 89.7928
+
+The four examples at the top of the page open at once from pictures saved in `examples/`. The answer is worked out again from those pictures by the same code, and "Read them again live" fetches them fresh from the archive. To save them again, run `npm start` and open http://localhost:8123/tools/examples.html.
 
 ## How it works
 
@@ -25,17 +27,23 @@ You need Node 20.11 or newer. There is nothing to install and no key.
 2. **Read each year.** Water reflects green light and absorbs short infrared. Cloud, shadow and snow are left out.
 3. **Fit the history.** It finds the best-fitting order of land and water, with a price on every change, so one odd picture is not a flood of false dates.
 4. **Give two dates, not one.** The answer is the last clear picture before and the first clear picture after.
-5. **Check the ground in between.** If the land between the old river and the field still stands, the river cut a new bed.
-6. **Refuse when unsure.** It moves the field one pixel each way. If the date changes, it gives no date.
+5. **Find the water that took the field.** Only water joined to the field afterwards counts, so a pond or a side channel on the other side does not. If that water does not reach the edge of the picture, it is not called a river.
+6. **Check the ground in between.** From each direction where that water already was, it looks at the land between it and the field. If wide water now runs all the way, the river washed the bank away. If the old river is still in its place and the land in between still stands, it cut a new bed. Anything else is "cannot tell".
+7. **Refuse when unsure.** It moves the field one pixel each way. If the date changes, it gives no date.
+
+## How well it works
+
+- **Dates:** on one reach of the Jamuna, two different satellites (Landsat and Sentinel-2) gave the same winter of loss for 98.0% of the land that both call lost. They agree on *whether* land was lost in only 68% of cases, which is why the page refuses so often.
+- **Washed away or new bed:** checked by eye on 40 fields on five rivers. The final rule made no wrong confident claim on any of them, and said "cannot tell" on 18. The details, and what the check does not show, are in [docs/checked-by-eye.md](docs/checked-by-eye.md).
 
 ## Limits
 
 - It never says who owns land, and cannot know that the marked place is your plot.
 - A pixel is 30 metres, so the smallest field is 90 metres square.
 - One picture a year cannot show how fast a single day was.
-- Flooded farmland can look like a river.
+- In braided rivers, a channel that moves sideways can look like a new channel. The page then says it cannot tell.
 - No court or land office has reviewed it.
 
 ## Credits
 
-Landsat pictures courtesy of the U.S. Geological Survey, read through Microsoft Planetary Computer. Map tiles by OpenStreetMap contributors. Built with Claude Code. MIT licence.
+Landsat pictures courtesy of the U.S. Geological Survey, read through Microsoft Planetary Computer. Map: Sentinel-2 cloudless 2023 by EOX IT Services (contains modified Copernicus Sentinel data, CC BY-NC-SA 4.0), with names from OpenStreetMap contributors. Place search by Open-Meteo, country lookup by OpenStreetMap Nominatim. Built with the help of the AI coding assistants Claude Code and Kiro. MIT licence.

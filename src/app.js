@@ -127,6 +127,9 @@ function checks(r, n) {
 
 function answer(r, ctx) {
   const box = el('div', '', 'sheet'), changes = r.changes || [], place = PLACES[$('place').value];
+  const now = new Date(), head = el('div', '', 'printhead'), today = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
+  head.append(el('b', 'When the River Moved: what the satellites saw at one place'), el('span', `Place ${ctx.lat}, ${ctx.lon}, a square of ${(ctx.half * 2 + 1) * 30} m. Printed on ${nice(today)}${ctx.saved ? ` from pictures saved on ${nice(ctx.saved)}` : ''}. Anyone can repeat this reading at the same place.`));
+  box.append(head);
   if (ctx.saved) {
     const p = el('p', `These pictures were saved from the archive on ${nice(ctx.saved)}, so this example opens at once. `, 'saved'), b = el('button', 'Read them again live');
     b.type = 'button'; b.onclick = () => { $('half').value = '2'; $('form').requestSubmit(); }; p.append(b); box.append(p);
