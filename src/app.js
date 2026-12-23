@@ -84,6 +84,7 @@ const nice = d => { const [y, m, n] = d.split('-').map(Number); return `${n} ${M
 function show(i) {
   const p = pictures[i]; if (!p) return;
   $('hint').hidden = true; paint($('screen'), p); $('year').textContent = p.date.slice(0, 4); $('saw').textContent = `${WORDS[look(p)]}, ${nice(p.date)}`;
+  $('screen').ariaLabel = `Satellite picture of the field. ${$('saw').textContent}.`;
   [...$('strip').children].forEach((b, k) => b.classList.toggle('now', k === i));
 }
 function strip() {
@@ -195,7 +196,7 @@ $('form').onsubmit = async e => {
   if (!valid(p)) { tip('Please tap the map to mark a field first.', true); return; }
   const me = ++run, half = +$('half').value;
   mark(true); $('half').dataset.used = half; markCard(null);
-  begin('Looking for clear pictures. This takes about half a minute.', true);
+  begin('Looking for clear pictures. This takes up to a minute.', true);
   let total = 0;
   try {
     const r = await investigate({

@@ -10,10 +10,15 @@ export const PLACES = {
   us: {
     name: 'United States',
     sources: [['Oklahoma v. Texas, 260 U.S. 606 (1922), pages 636 to 638', 'https://www.govinfo.gov/content/pkg/USREPORTS-260/pdf/USREPORTS-260-606.pdf'], ['Moving Water, Texas Real Estate Research Center (2022)', 'https://trerc.tamu.edu/wp-content/uploads/files/PDFs/Articles/2361.pdf']],
-    read: ({ lost }) => [
-      ['rule', 'If a river wears a bank away, the boundary moves with the river, even when the bank falls in fast. If the river leaves its bed and cuts a new one, the boundary stays where the old river was.'],
-      how(lost),
-      ['note', 'This is the general rule. States have their own exceptions, and whoever claims the change has to prove it.']]
+    read: ({ lost }) => {
+      const w = lost.how?.word;
+      return [
+        ['rule', 'If a river wears a bank away, the boundary moves with the river, even when the bank falls in fast. If the river leaves its bed and cuts a new one, the boundary stays where the old river was.'],
+        how(lost),
+        ...(w === 'washed away' ? [['no', 'That is the first case, so under this rule the boundary moved with the river and the land went with it.']]
+          : w === 'new bed' ? [['yes', 'That is the second case, so under this rule the boundary stays where the old river was.']] : []),
+        ['note', 'This is the general rule. States have their own exceptions, and whoever claims the change has to prove it.']];
+    }
   },
   ca: {
     name: 'Canada',
