@@ -1,32 +1,45 @@
-// A small map: OpenStreetMap tiles, drag to move, wheel or buttons to zoom, tap to mark a field.
-const T = 256;
+// A small map: satellite tiles with place names on top, drag to move, wheel or buttons to zoom, tap to mark a field.
+// Satellite: Sentinel-2 cloudless 2023 by EOX (CC BY-NC-SA 4.0). Names: OpenStreetMap data, drawn by EOX.
+const T = 256, MAX = 16, LABELS_UP_TO = 14;
+const LAYERS = [
+  { el: '.tiles', url: (z, x, y) => `https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2023_3857/default/g/${z}/${y}/${x}.jpg`, upTo: MAX },
+  { el: '.labels', url: (z, x, y) => `https://tiles.maps.eox.at/wmts/1.0.0/overlay_base_bright_3857/default/g/${z}/${y}/${x}.png`, upTo: LABELS_UP_TO }
+];
 const toX = (lon, z) => (lon + 180) / 360 * 2 ** z * T;
 const toY = (lat, z) => { const s = Math.sin(lat * Math.PI / 180); return (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * 2 ** z * T; };
 const toLon = (x, z) => x / (2 ** z * T) * 360 - 180;
 const toLat = (y, z) => Math.atan(Math.sinh(Math.PI * (1 - 2 * y / (2 ** z * T)))) * 180 / Math.PI;
 
 export function makeMap(el, { lat, lon, zoom, onMark }) {
-  const tiles = el.querySelector('.tiles'), mark = el.querySelector('.mark');
+  const mark = el.querySelector('.mark'), layers = LAYERS.map(l => ({ ...l, box: el.querySelector(l.el) }));
   let z = zoom, x = toX(lon, z), y = toY(lat, z), at = null, size = 150;
   function draw() {
-    const w = el.clientWidth, h = el.clientHeight, left = x - w / 2, top = y - h / 2, n = 2 ** z, want = new Map();
-    for (let i = Math.floor(left / T); i * T < left + w; i++) for (let j = Math.max(0, Math.floor(top / T)); j * T < top + h && j < n; j++) want.set(`${z}/${((i % n) + n) % n}/${j}/${i}`, [i, j]);
-    for (const img of [...tiles.children]) if (!want.has(img.dataset.k)) img.remove();
-    const have = new Map([...tiles.children].map(i => [i.dataset.k, i]));
-    for (const [k, [i, j]] of want) {
-      let img = have.get(k);
-      if (!img) { img = new Image(T, T); img.alt = ''; img.draggable = false; img.dataset.k = k; img.src = `https://tile.openstreetmap.org/${k.split('/').slice(0, 3).join('/')}.png`; tiles.append(img); }
-      img.style.transform = `translate(${Math.round(i * T - left)}px,${Math.round(j * T - top)}px)`;
+    const w = el.clientWidth, h = el.clientHeight, left = x - w / 2, top = y - h / 2, n = 2 ** z;
+    for (const layer of layers) {
+      const want = new Map();
+      if (z <= layer.upTo) for (let i = Math.floor(left / T); i * T < left + w; i++) for (let j = Math.max(0, Math.floor(top / T)); j * T < top + h && j < n; j++) want.set(`${z}/${((i % n) + n) % n}/${j}/${i}`, [i, j]);
+      for (const img of [...layer.box.children]) if (!want.has(img.dataset.k)) img.remove();
+      const have = new Map([...layer.box.children].map(i => [i.dataset.k, i]));
+      for (const [k, [i, j]] of want) {
+        let img = have.get(k);
+        if (!img) {
+          const [tz, tx, ty] = k.split('/').map(Number);
+          img = new Image(T, T); img.alt = ''; img.draggable = false; img.dataset.k = k; img.src = layer.url(tz, tx, ty);
+          img.onerror = () => { img.style.visibility = 'hidden'; };
+          layer.box.append(img);
+        }
+        img.style.transform = `translate(${Math.round(i * T - left)}px,${Math.round(j * T - top)}px)`;
+      }
     }
     mark.hidden = !at;
     if (at) {
-      const m = 156543.03 * Math.cos(at.lat * Math.PI / 180) / n, s = Math.max(12, size / m);
+      const m = 156543.03 * Math.cos(at.lat * Math.PI / 180) / n, s = Math.max(14, size / m);
       mark.style.width = mark.style.height = s + 'px';
       mark.style.transform = `translate(${toX(at.lon, z) - left - s / 2}px,${toY(at.lat, z) - top - s / 2}px)`;
     }
   }
   function zoomBy(d, px = el.clientWidth / 2, py = el.clientHeight / 2) {
-    const nz = Math.min(17, Math.max(2, z + d)); if (nz === z) return;
+    const nz = Math.min(MAX, Math.max(2, z + d)); if (nz === z) return;
     const k = 2 ** (nz - z), ox = px - el.clientWidth / 2, oy = py - el.clientHeight / 2;
     x = (x + ox) * k - ox; y = (y + oy) * k - oy; z = nz; draw();
   }
@@ -35,7 +48,7 @@ export function makeMap(el, { lat, lon, zoom, onMark }) {
   el.addEventListener('pointermove', e => {
     if (!down) return;
     const dx = e.clientX - down.x, dy = e.clientY - down.y;
-    if (!down.moved && Math.hypot(dx, dy) < 5) return;
+    if (!down.moved && Math.hypot(dx, dy) < 6) return;
     down.moved = true; x -= dx; y -= dy; down.x = e.clientX; down.y = e.clientY; draw();
   });
   el.addEventListener('pointerup', e => {
@@ -45,10 +58,14 @@ export function makeMap(el, { lat, lon, zoom, onMark }) {
     }
     down = null;
   });
+  el.addEventListener('pointercancel', () => { down = null; });
   let last = 0;
   el.addEventListener('wheel', e => { e.preventDefault(); if (e.timeStamp - last < 120) return; last = e.timeStamp; const r = el.getBoundingClientRect(); zoomBy(e.deltaY < 0 ? 1 : -1, e.clientX - r.left, e.clientY - r.top); }, { passive: false });
   el.querySelector('.in').onclick = () => zoomBy(1);
   el.querySelector('.out').onclick = () => zoomBy(-1);
   new ResizeObserver(draw).observe(el);
-  return { set(p, metres, move, zoom) { at = p; size = metres; if (zoom) z = zoom; if (move) { x = toX(p.lon, z); y = toY(p.lat, z); } draw(); } };
+  return {
+    set(p, metres, move, zoom) { at = p; size = metres; if (zoom) z = Math.min(MAX, zoom); if (move) { x = toX(p.lon, z); y = toY(p.lat, z); } draw(); },
+    go(p, zoom) { z = Math.min(MAX, zoom); x = toX(p.lon, z); y = toY(p.lat, z); draw(); }
+  };
 }

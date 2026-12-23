@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Save the examples</title></head>
+<body>
+<h1>Save the examples</h1>
+<p>Reads each example live from the archive and offers it as a file for <code>examples/</code>. Run with <code>npm start</code>, then open <code>/tools/examples.html</code>.</p>
+<button id="go">Read and save all examples</button>
+<pre id="log"></pre>
+<script type="module">
+import { investigate } from '../src/investigate.js';
+import { SIDE } from '../src/archive.js';
+import { toRGBA } from '../src/picture.js';
+import { packGround, fromSaved } from '../src/saved.js';
+import { EXAMPLES } from '../src/examples.js';
+const log = t => { document.getElementById('log').textContent += t + '\n'; };
+const canvas = Object.assign(document.createElement('canvas'), { width: SIDE, height: SIDE }), c = canvas.getContext('2d');
+// Returns the saved file for one example as text. Used by the button, and by scripts through window.saveExample.
+window.saveExample = async key => {
+  const ex = EXAMPLES.find(e => e.key === key), r = await investigate({ lat: ex.lat, lon: ex.lon, half: 2 });
+  if (!r.ok || r.failed) throw new Error(`${key}: ${r.reason || r.failed + ' pictures failed'}`);
+  const pictures = r.pictures.map(p => {
+    c.putImageData(new ImageData(toRGBA(p.crop), SIDE, SIDE), 0, 0);
+    return { id: p.id, date: p.date, year: p.year, cloud: p.cloud, platform: p.platform, striped: p.striped, ground: packGround(p.ground), image: canvas.toDataURL('image/jpeg', 0.9) };
+  });
+  return JSON.stringify({ saved: new Date().toISOString().slice(0, 10), lat: ex.lat, lon: ex.lon, half: 2, season: r.season, pictures });
+};
+// The picture on each card: before the loss, under water, and the latest (or back as land), with the year on each.
+window.saveThumb = async key => {
+  const saved = await (await fetch(`../examples/${key}.json`)).json();
+  const r = await fromSaved(saved, 2, async src => { const i = new Image(); i.src = src; await i.decode(); return i; });
+  const i = r.changes.findLastIndex(c => c.kind === 'lost'), lost = r.changes[i], back = r.changes[i + 1], P = r.pictures;
+  const at = d => P.find(p => p.date === d);
+  // The middle picture is the first clear one under water without Landsat 7's stripes, which look broken when small.
+  const wet = P.find(p => p.date >= lost.before && (!back || p.date <= back.after) && p.water > .75 && !p.striped) || at(lost.before);
+  const frames = [at(lost.after), wet, back ? at(back.before) : P.at(-1)];
+  const s = 2, W = SIDE * s, out = Object.assign(document.createElement('canvas'), { width: W * 3 + 8, height: W }), o = out.getContext('2d');
+  o.fillStyle = '#fff'; o.fillRect(0, 0, out.width, out.height);
+  frames.forEach((p, k) => {
+    const x = k * (W + 4); o.drawImage(p.image, x, 0, W, W);
+    o.strokeStyle = '#ffd23f'; o.lineWidth = 2; o.strokeRect(x + 58 * s - 1, 58 * s - 1, 5 * s + 2, 5 * s + 2);
+    o.font = `600 ${15 * s}px "Segoe UI", system-ui, sans-serif`; o.fillStyle = '#fff'; o.shadowColor = '#000c'; o.shadowBlur = 6;
+    o.fillText(p.date.slice(0, 4), x + 8 * s / 2, 20 * s); o.shadowBlur = 0;
+  });
+  return out.toDataURL('image/jpeg', 0.86);
+};
+document.getElementById('go').onclick = async () => {
+  for (const ex of EXAMPLES) {
+    log(`Reading ${ex.name}…`);
+    const text = await window.saveExample(ex.key), a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' })); a.download = `${ex.key}.json`; a.click();
+    log(`  saved ${ex.key}.json, ${Math.round(text.length / 1024)} KB. Put it in examples/ and press again for the card pictures.`);
+  }
+  for (const ex of EXAMPLES) {
+    try { const a = document.createElement('a'); a.href = await window.saveThumb(ex.key); a.download = `${ex.key}.jpg`; a.click(); } catch { log(`  no card picture for ${ex.key} yet`); }
+  }
+};
+</script>
+</body>
+</html>

@@ -5,14 +5,15 @@ import { findChanges } from './history.js';
 import { howItCame } from './how.js';
 
 const ENOUGH = 0.7; // share of the field that must be visible
-const NUDGES = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+export const NUDGES = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
 // half: how many pixels the field reaches from its centre. 1 is a 90 m square, 2 is 150 m, 3 is 210 m.
-export async function investigate({ lat, lon, half = 2, onPicture = () => {}, workers = 6 }) {
+export async function investigate({ lat, lon, half = 2, onPicture = () => {}, onPlan = () => {}, workers = 6 }) {
   const all = await listPictures(lat, lon);
   const season = pickSeason(all, lat);
   if (!season || season.years < 8) return { ok: false, reason: 'There are not enough clear pictures of this place.', pictures: [] };
   const jobs = candidates(all, season.first), found = [];
+  onPlan({ years: jobs.length, season });
   let failed = 0;
   await Promise.all(Array.from({ length: workers }, async () => {
     for (let job; (job = jobs.shift());) {
