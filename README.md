@@ -2,6 +2,8 @@
 
 Mark a field beside any river. The page reads free satellite pictures going back to the 1980s and shows when the river took the field, when it gave it back, and whether it washed the bank away or cut a new bed.
 
+![The page: four example fields, and the film of the Jamuna field in the year the river took it](docs/images/page.png)
+
 ## Why it matters
 
 When a river swallows a farm, the law in many places asks how and when it happened.

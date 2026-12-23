@@ -12,7 +12,7 @@
 <header>
   <div class="wrap">
     <h1>When the River Moved</h1>
-    <p class="lead">When a river takes a farm, the law in many countries asks when it happened and how. Families rarely have proof, but forty years of free satellite pictures can show it.</p>
+    <p class="lead">When a river takes a farm, whether the family keeps the land can depend on when and how the river moved. Forty years of free satellite pictures can show both.</p>
   </div>
 </header>
 <main>
@@ -21,17 +21,29 @@
     <div id="cards"></div>
   </section>
 
-  <section class="pick" aria-labelledby="pick-title">
+  <section class="film" id="film" aria-label="What the satellites saw">
+    <div class="screen"><canvas id="screen" width="484" height="484" role="img" aria-label="Satellite picture of the field"></canvas><b id="year"></b><span id="saw"></span><p id="hint">Your field will appear here, one picture for each year.</p><div class="bar" hidden><i></i></div></div>
+    <div id="years"><div id="strip"></div><input id="scrub" type="range" min="0" max="0" value="0" aria-label="Year of the picture" disabled></div>
+    <div id="ticks" aria-hidden="true"></div>
+    <div class="said"><p id="verdict"></p><button type="button" id="play" hidden>Play again</button></div>
+    <p class="key"><span><i class="land"></i>land</span><span><i class="water"></i>water</span><span><i class="mixed"></i>partly water</span><a href="#answer" id="more" hidden>See the full answer</a></p>
+  </section>
+
+  <section class="ask" aria-labelledby="pick-title">
     <h2 id="pick-title">Or mark your own field</h2>
     <form id="search" role="search">
       <label class="hide" for="q">Search for a place</label>
-      <input id="q" type="search" placeholder="Search for a town or village near the river" autocomplete="off">
+      <input id="q" type="search" placeholder="Search for a town or village" autocomplete="off">
       <button>Find</button>
     </form>
-    <div id="found" hidden></div>
-    <div id="map"><div class="tiles"></div><div class="labels"></div><div class="mark" hidden></div>
-      <div class="zoom"><button type="button" class="in" aria-label="Zoom in">+</button><button type="button" class="out" aria-label="Zoom out">&minus;</button></div>
+    <div id="found" aria-live="polite" hidden></div>
+  </section>
+
+  <section class="pick" aria-label="Map">
+    <div id="map" tabindex="0" role="application" aria-label="Map. Arrow keys move it, plus and minus zoom, and Enter marks the field in the middle."><div class="tiles"></div><div class="labels"></div><div class="mark" hidden></div><div class="cross"></div>
+      <div class="zoom"><button type="button" class="in" aria-label="Zoom in"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg></button><button type="button" class="out" aria-label="Zoom out"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12"/></svg></button></div>
       <p class="credit">Sentinel-2 cloudless 2023 by <a href="https://s2maps.eu">EOX</a> · Names &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a></p></div>
+    <div class="controls">
     <p class="tip" id="tip">Drag the map to the river, then tap the field. The yellow square is the ground that will be checked.</p>
     <form id="form">
       <label>Field size <select id="half"><option value="1">90 m square</option><option value="2" selected>150 m square</option><option value="3">210 m square</option></select></label>
@@ -42,15 +54,10 @@
       <p class="country" id="country" hidden></p>
       <button class="go">Look back in time</button>
     </form>
+    </div>
   </section>
 
-  <section class="film" id="film" aria-label="What the satellites saw">
-    <div class="screen"><canvas id="screen" width="484" height="484" role="img" aria-label="Satellite picture of the field"></canvas><b id="year"></b><span id="saw"></span><p id="hint">Your field will appear here, one picture for each year.</p><div class="bar" hidden><i></i></div></div>
-    <div id="strip" aria-label="All years"></div>
-    <p class="key"><i class="land"></i>land <i class="water"></i>water <i class="mixed"></i>partly water <button type="button" id="play" hidden>Play again</button></p>
-  </section>
-
-  <section id="answer" aria-live="polite"></section>
+  <section id="answer" aria-label="The full answer" aria-live="polite"></section>
 </main>
 <footer>
   <p>This page never says who owns land. It dates the place you mark, and cannot know that the place is your plot. Nothing you mark is stored. The place is sent only to the satellite archive, the map server and, when you search or mark, the place search and the country lookup.</p>

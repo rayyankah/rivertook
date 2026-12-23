@@ -63,6 +63,16 @@ export function makeMap(el, { lat, lon, zoom, onMark }) {
   el.addEventListener('wheel', e => { e.preventDefault(); if (e.timeStamp - last < 120) return; last = e.timeStamp; const r = el.getBoundingClientRect(); zoomBy(e.deltaY < 0 ? 1 : -1, e.clientX - r.left, e.clientY - r.top); }, { passive: false });
   el.querySelector('.in').onclick = () => zoomBy(1);
   el.querySelector('.out').onclick = () => zoomBy(-1);
+  el.addEventListener('keydown', e => {
+    if (e.target !== el) return;
+    const move = { ArrowLeft: [-60, 0], ArrowRight: [60, 0], ArrowUp: [0, -60], ArrowDown: [0, 60] }[e.key];
+    if (move) { x += move[0]; y += move[1]; draw(); }
+    else if (e.key === '+' || e.key === '=') zoomBy(1);
+    else if (e.key === '-') zoomBy(-1);
+    else if (e.key === 'Enter') onMark({ lat: toLat(y, z), lon: ((toLon(x, z) + 540) % 360) - 180 });
+    else return;
+    e.preventDefault();
+  });
   new ResizeObserver(draw).observe(el);
   return {
     set(p, metres, move, zoom) { at = p; size = metres; if (zoom) z = Math.min(MAX, zoom); if (move) { x = toX(p.lon, z); y = toY(p.lat, z); } draw(); },

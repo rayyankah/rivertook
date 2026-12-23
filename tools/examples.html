@@ -36,10 +36,10 @@ window.saveThumb = async key => {
   const s = 2, W = SIDE * s, out = Object.assign(document.createElement('canvas'), { width: W * 3 + 8, height: W }), o = out.getContext('2d');
   o.fillStyle = '#fff'; o.fillRect(0, 0, out.width, out.height);
   frames.forEach((p, k) => {
-    const x = k * (W + 4); o.drawImage(p.image, x, 0, W, W);
-    o.strokeStyle = '#ffd23f'; o.lineWidth = 2; o.strokeRect(x + 58 * s - 1, 58 * s - 1, 5 * s + 2, 5 * s + 2);
-    o.font = `600 ${15 * s}px "Segoe UI", system-ui, sans-serif`; o.fillStyle = '#fff'; o.shadowColor = '#000c'; o.shadowBlur = 6;
-    o.fillText(p.date.slice(0, 4), x + 8 * s / 2, 20 * s); o.shadowBlur = 0;
+    const x = k * (W + 4), cut = 81, z = W / cut, edge = (SIDE - cut) / 2, from = (cut - 5) / 2 * z; o.drawImage(p.image, edge, edge, cut, cut, x, 0, W, W);
+    for (const [colour, w] of [['#10292f', 11], ['#ffd23f', 5]]) { o.strokeStyle = colour; o.lineWidth = w; o.strokeRect(x + from - 5, from - 5, 5 * z + 10, 5 * z + 10); }
+    o.font = '600 40px "Segoe UI", system-ui, sans-serif'; const year = p.date.slice(0, 4);
+    o.fillStyle = '#10292f'; o.fillRect(x, W - 54, o.measureText(year).width + 26, 54); o.fillStyle = '#fff'; o.fillText(year, x + 13, W - 13);
   });
   return out.toDataURL('image/jpeg', 0.86);
 };
