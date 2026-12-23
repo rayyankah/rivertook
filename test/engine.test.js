@@ -64,7 +64,9 @@ test('tells a river that washed the land away from one that cut a new bed', () =
   const change = { sure: true, after: '1990-01-01', before: '1991-01-01' };
   const old = draw([48, 56]);
   assert.equal(howItCame([pic('1990-01-01', old), pic('1991-01-01', draw([26, 56]))], change, 2).word, 'washed away');
-  assert.equal(howItCame([pic('1990-01-01', old), pic('1991-01-01', draw([26, 36]))], change, 2).word, 'new bed');
+  assert.equal(howItCame([pic('1990-01-01', old), pic('1991-01-01', draw([26, 36], [48, 56]))], change, 2).word, 'new bed');
+  // The old bed is dry afterwards: it may have cut a new bed, or simply moved sideways. We do not guess.
+  assert.equal(howItCame([pic('1990-01-01', old), pic('1991-01-01', draw([26, 36]))], change, 2).word, 'unclear');
   assert.equal(howItCame([pic('1990-01-01', draw([34, 56])), pic('1991-01-01', draw([26, 56]))], change, 2).word, 'washed away');
   assert.equal(howItCame([pic('1990-01-01', draw()), pic('1991-01-01', draw([26, 36]))], change, 2).word, 'unclear');
 });
