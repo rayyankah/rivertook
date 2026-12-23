@@ -8,12 +8,13 @@ const ENOUGH = 0.7; // share of the field that must be visible
 export const NUDGES = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
 // half: how many pixels the field reaches from its centre. 1 is a 90 m square, 2 is 150 m, 3 is 210 m.
-export async function investigate({ lat, lon, half = 2, onPicture = () => {}, onPlan = () => {}, workers = 6 }) {
+export async function investigate({ lat, lon, half = 2, onPicture = () => {}, onPlan = () => {}, workers = 8 }) {
   const all = await listPictures(lat, lon);
   const season = pickSeason(all, lat);
   if (!season || season.years < 8) return { ok: false, reason: 'There are not enough clear pictures of this place.', pictures: [] };
   const jobs = candidates(all, season.first), found = [];
-  onPlan({ years: jobs.length, season });
+  onPlan({ years: jobs.map(j => j.year), season });
+  spread(jobs);
   let failed = 0;
   await Promise.all(Array.from({ length: workers }, async () => {
     for (let job; (job = jobs.shift());) {
@@ -35,6 +36,16 @@ export async function investigate({ lat, lon, half = 2, onPicture = () => {}, on
   }));
   const pictures = found.sort((a, b) => a.date < b.date ? -1 : 1);
   return { ok: true, season, failed, ...judge(pictures, half), pictures };
+}
+
+// Reads the years coarse to fine: first and last, then the middle, then the gaps. A first answer is there after a few
+// pictures, and every new picture makes it narrower.
+export function spread(list) {
+  const n = list.length, order = [0, n - 1], seen = new Set(order);
+  for (let step = n / 2; order.length < n; step /= 2) for (let x = step; x < n; x += step) { const i = Math.floor(x); if (!seen.has(i)) { seen.add(i); order.push(i); } }
+  const out = order.filter((x, i) => x >= 0 && order.indexOf(x) === i).map(i => list[i]);
+  list.splice(0, n, ...out);
+  return list;
 }
 
 export function judge(pictures, half = 2) {

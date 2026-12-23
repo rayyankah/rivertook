@@ -23,9 +23,34 @@ async function ask(url, options, tries = 3) {
   }
 }
 
+// Keeps what was read in this browser, so the same field opens at once the next time. Old readings are dropped.
+const KEEP = 'river-pictures-1', MOST = 450;
+async function kept(key, get, days) {
+  if (typeof caches === 'undefined') return get();
+  let box, hit;
+  try { box = await caches.open(KEEP); hit = await box.match(key); } catch { return get(); }
+  if (hit && (!days || Date.now() - +hit.headers.get('x-kept') < days * 86400000)) return hit.arrayBuffer();
+  const data = await get();
+  try {
+    await box.put(key, new Response(data.slice(0), { headers: { 'x-kept': String(Date.now()) } }));
+    if (Math.random() < 0.05) { const all = await box.keys(); await Promise.all(all.slice(0, Math.max(0, all.length - MOST)).map(k => box.delete(k))); }
+  } catch { /* a full disk must not stop a reading */ }
+  return data;
+}
+
 export async function listPictures(lat, lon) {
+  const key = `https://kept.invalid/list/${lat.toFixed(5)},${lon.toFixed(5)}`;
+  const data = await kept(key, async () => new TextEncoder().encode(JSON.stringify(await askList(lat, lon))).buffer, 1);
+  return JSON.parse(new TextDecoder().decode(data));
+}
+
+// The archive answers slowly for forty years at once, so the years are asked for in five parts, newest first.
+const CUTS = ['2020-01-01', '2013-07-01', '2005-01-01', '1996-01-01'].map(d => `${d}T00:00:00Z`);
+const PARTS = [`${CUTS[0]}/..`, `${CUTS[1]}/${CUTS[0]}`, `${CUTS[2]}/${CUTS[1]}`, `${CUTS[3]}/${CUTS[2]}`, `../${CUTS[3]}`];
+async function askList(lat, lon) { const all = (await Promise.all(PARTS.map(when => askPart(lat, lon, when)))).flat(); return [...new Map(all.map(p => [p.id, p])).values()]; }
+async function askPart(lat, lon, when) {
   let body = {
-    collections: ['landsat-c2-l2'], limit: 500,
+    collections: ['landsat-c2-l2'], limit: 500, datetime: when,
     intersects: { type: 'Point', coordinates: [lon, lat] },
     query: { 'eo:cloud_cover': { lt: 50 } },
     fields: {
@@ -61,8 +86,8 @@ export function box(lat, lon, side = SIDE) {
 export async function readCrop(id, lat, lon, side = SIDE) {
   const b = box(lat, lon, side).map(x => x.toFixed(6)).join(',');
   const assets = ['green', 'nir08', 'swir16', 'qa_pixel'].map(a => `assets=${a}`).join('&');
-  const r = await ask(`${CROP}/${b}/${side}x${side}.npy?collection=landsat-c2-l2&item=${id}&${assets}`);
-  const { shape, data } = readNpy(await r.arrayBuffer());
+  const url = `${CROP}/${b}/${side}x${side}.npy?collection=landsat-c2-l2&item=${id}&${assets}`;
+  const { shape, data } = readNpy(await kept(url, async () => (await ask(url)).arrayBuffer()));
   const n = side * side;
   if (shape[0] < 4 || data.length < 4 * n) throw new Error('The archive sent an incomplete picture');
   const layer = k => data.subarray(k * n, (k + 1) * n);

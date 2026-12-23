@@ -1,6 +1,6 @@
 // Finding a place by name, and the country of a marked spot. Both services are free and need no key.
 // Search: Open-Meteo geocoding (towns and villages). Country: OpenStreetMap Nominatim, at most one request a second.
-const RULES = { us: 'us', ca: 'ca', ph: 'ph', bd: 'bd' };
+const RULES = { us: 'us', ca: 'ca', ph: 'ph', bd: 'bd', es: 'es', br: 'br', in: 'in' };
 export const ruleFor = code => RULES[(code || '').toLowerCase()] || 'none';
 
 export async function search(name) {

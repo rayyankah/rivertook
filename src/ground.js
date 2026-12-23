@@ -1,5 +1,6 @@
-// Decides what each pixel shows. 0 = land, 1 = water, 2 = cannot see (cloud, shadow, snow, missing).
-export const LAND = 0, WATER = 1, HIDDEN = 2;
+// Decides what each pixel shows. 0 = land, 1 = water, 2 = cannot see (cloud, shadow, snow, missing), 3 = outside
+// the picture, which happens when the square is moved away from the middle.
+export const LAND = 0, WATER = 1, HIDDEN = 2, OUTSIDE = 3;
 const BLOCKED = 1 | 2 | 4 | 8 | 16 | 32; // fill, cloud edge, thin cloud, cloud, shadow, snow
 
 export function readGround(crop) {
@@ -20,7 +21,7 @@ export function fieldState(ground, side, half, dx = 0, dy = 0) {
   for (let y = c + dy - half; y <= c + dy + half; y++) for (let x = c + dx - half; x <= c + dx + half; x++) {
     const v = ground[y * side + x];
     all++;
-    if (v !== HIDDEN) { seen++; water += v; }
+    if (v < HIDDEN) { seen++; water += v; }
   }
   return { water: seen ? water / seen : null, seen: seen / all };
 }
@@ -112,7 +113,9 @@ export function waterAtField(ground, side, half) {
     if (x === 0 || y === 0 || x === side - 1 || y === side - 1) edge = true;
     for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const u = x + a, v = y + b, k = v * side + u;
-      if (u >= 0 && v >= 0 && u < side && v < side && !mark[k] && ground[k] === WATER) { mark[k] = 1; stack.push(k); }
+      if (u < 0 || v < 0 || u >= side || v >= side) continue;
+      if (ground[k] === OUTSIDE) edge = true;
+      else if (!mark[k] && ground[k] === WATER) { mark[k] = 1; stack.push(k); }
     }
   }
   return { mark, size, edge };
@@ -128,7 +131,7 @@ export function landBetween(ground, side, half, at, off = 0, was = null) {
     if (Math.abs(x - c) <= half && Math.abs(y - c) <= half) break;
     for (const w of [-1, 0, 1]) {
       const u = Math.round(x - (w + off) * dy / l), v = Math.round(y + (w + off) * dx / l);
-      if (u < 0 || v < 0 || u >= side || v >= side || ground[v * side + u] === HIDDEN || (was && was[v * side + u] !== LAND)) continue;
+      if (u < 0 || v < 0 || u >= side || v >= side || ground[v * side + u] >= HIDDEN || (was && was[v * side + u] !== LAND)) continue;
       seen++; land += ground[v * side + u] === LAND;
     }
   }

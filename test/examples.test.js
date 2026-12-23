@@ -19,5 +19,6 @@ for (const ex of EXAMPLES) test(`the ${ex.name} example still says "${ex.line}"`
   const i = r.changes.findLastIndex(c => c.kind === 'lost'), lost = r.changes[i], back = r.changes[i + 1];
   const year = d => d.slice(0, 4);
   if (ex.line.startsWith('Taken')) assert.equal(ex.line, `Taken by ${year(lost.before)}, back by ${year(back.before)}`);
+  else if (ex.line.startsWith('A new bed')) { assert.equal(ex.line, `A new bed by ${year(lost.before)}, back by ${year(back.before)}`); assert.equal(lost.how.word, 'new bed'); }
   else { assert.equal(ex.line, `The bank washed away by ${year(lost.before)}`); assert.equal(lost.how.word, 'washed away'); assert.equal(back, undefined); }
 });

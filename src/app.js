@@ -1,4 +1,5 @@
 import { investigate } from './investigate.js';
+import { findChanges } from './history.js';
 import { SIDE } from './archive.js';
 import { MONTHS } from './season.js';
 import { PLACES, span } from './rules.js';
@@ -7,25 +8,31 @@ import { toRGBA } from './picture.js';
 import { EXAMPLES } from './examples.js';
 import { fromSaved } from './saved.js';
 import { search, countryAt, ruleFor } from './places.js';
+import { readSpot, placeOf, REACH } from './spot.js';
+import { wholeBank } from './bank.js';
+import { letter, asText, asTable, LANGUAGES } from './letter.js';
 
 const $ = id => document.getElementById(id);
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
-const go = document.querySelector('.go');
-let pictures = [], timer = null, run = 0, asked = 0;
+const go = document.querySelector('.go'), calm = matchMedia('(prefers-reduced-motion: reduce)');
+const MIDDLE = (SIDE - 1) / 2;
 
-for (const [k, p] of Object.entries(PLACES)) $('place').add(new Option(p.name, k));
-const map = makeMap($('map'), { lat: EXAMPLES[0].lat, lon: EXAMPLES[0].lon, zoom: 12, onMark: p => { setSpot(p.lat, p.lon); mark(); lookUpCountry(p.lat, p.lon); } });
-const metres = () => ($('half').value * 2 + 1) * 30;
-const spot = () => ({ lat: +$('lat').value, lon: +$('lon').value });
-const valid = ({ lat, lon }) => $('lat').value !== '' && $('lon').value !== '' && Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) < 80 && Math.abs(lon) <= 180;
-function setSpot(lat, lon) { $('lat').value = lat.toFixed(5); $('lon').value = lon.toFixed(5); tip(`Field marked at ${lat.toFixed(4)}, ${lon.toFixed(4)}. Press "Look back in time" when you are ready.`); markCard(null); }
-function mark(move, zoom) { const p = spot(); if (valid(p)) map.set(p, metres(), move, zoom); }
+// What is on the page now. `base` is one reading of the archive: 3.6 km around the first field, one picture a year.
+// `spot` is where the square is, in pixels from the middle of that reading.
+let base = null, spot = { x: 0, y: 0 }, result = null, pictures = [], turns = new Map();
+let now = 0, view = 'photo', bank = null, rules = 'none', timer = null, run = 0, asked = 0;
+
+// ---------- Marking a field on the map
+const map = makeMap($('map'), { lat: EXAMPLES[0].lat, lon: EXAMPLES[0].lon, zoom: 12, onMark: p => { setField(p.lat, p.lon); mark(); lookUpCountry(p.lat, p.lon); } });
+const metres = half => (half * 2 + 1) * 30;
+const typed = () => ({ lat: +$('lat').value, lon: +$('lon').value });
+const valid = ({ lat, lon }) => $('lat').value.trim() !== '' && $('lon').value.trim() !== '' && Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) < 80 && Math.abs(lon) <= 180;
+function setField(lat, lon) { $('lat').value = lat.toFixed(5); $('lon').value = lon.toFixed(5); tip(`Field marked at ${lat.toFixed(4)}, ${lon.toFixed(4)}. Press "Look back in time" when you are ready.`); markCard(null); }
+function mark(move, zoom) { const p = typed(); if (valid(p)) map.set(p, metres(+$('half').value), move, zoom); }
 function tip(text, bad) { $('tip').textContent = text; $('tip').classList.toggle('bad', !!bad); }
-$('lat').onchange = $('lon').onchange = () => { const p = spot(); if (valid(p)) { mark(true); lookUpCountry(p.lat, p.lon); } };
+$('lat').onchange = $('lon').onchange = () => { const p = typed(); if (valid(p)) { mark(true); lookUpCountry(p.lat, p.lon); } };
 $('half').onchange = () => mark();
-$('place').onchange = () => { $('country').hidden = true; };
 
-// The examples, as cards at the top. They open from saved pictures, so they appear at once.
 for (const ex of EXAMPLES) {
   const b = el('button', '', 'card'); b.type = 'button'; b.dataset.key = ex.key;
   const img = el('img'); img.src = `examples/${ex.key}.jpg`; img.alt = ''; img.width = 363; img.height = 121;
@@ -33,9 +40,11 @@ for (const ex of EXAMPLES) {
   b.onclick = () => openExample(ex, true);
   $('cards').append(b);
 }
-function markCard(key) { for (const b of $('cards').children) b.classList.toggle('now', b.dataset.key === key); const now = document.querySelector('.card.now'); if (now) $('cards').scrollLeft = now.offsetLeft - $('cards').offsetLeft - 16; }
+function markCard(key) {
+  for (const b of $('cards').children) b.classList.toggle('now', b.dataset.key === key);
+  const card = document.querySelector('.card.now'); if (card) $('cards').scrollLeft = card.offsetLeft - $('cards').offsetLeft - 16;
+}
 
-// Place search, then the country of the marked spot, so the right rules are used.
 $('search').onsubmit = async e => {
   e.preventDefault();
   const q = $('q').value.trim(), box = $('found');
@@ -46,72 +55,114 @@ $('search').onsubmit = async e => {
     if (!list.length) return box.replaceChildren(el('p', 'No place with that name was found. Try a larger town nearby.'));
     box.replaceChildren(...list.map(p => {
       const b = el('button', p.name); b.type = 'button';
-      b.onclick = () => { map.go(p, 13); $('place').value = ruleFor(p.code); showCountry(p.country); box.hidden = true; tip('Now find the river on the map and tap the field.'); $('map').scrollIntoView({ behavior: calm.matches ? 'auto' : 'smooth', block: 'center' }); };
+      b.onclick = () => { map.go(p, 13); showCountry({ code: p.code, name: p.country }); box.hidden = true; toMap('Now find the river on the map and tap the field.'); };
       return b;
     }));
   } catch (err) { box.replaceChildren(el('p', `The place search did not answer (${err.message}). You can drag the map instead.`)); }
 };
+// For someone who is standing on the bank with a phone.
+$('here').onclick = () => {
+  const box = $('found'), say = t => { box.hidden = false; box.replaceChildren(el('p', t)); };
+  if (!navigator.geolocation) return say('This browser cannot tell where you are. Search for a place instead.');
+  say('Asking your device where you are…');
+  navigator.geolocation.getCurrentPosition(p => {
+    box.hidden = true; setField(p.coords.latitude, p.coords.longitude); mark(true, 14); lookUpCountry(p.coords.latitude, p.coords.longitude);
+    toMap('This is where you are. If the field is somewhere else, tap it on the map.');
+  }, () => say('Your device did not share the place. Search for a town, or drag the map.'), { enableHighAccuracy: true, timeout: 15000 });
+};
+function toMap(text) { tip(text); $('map').scrollIntoView({ behavior: calm.matches ? 'auto' : 'smooth', block: 'center' }); }
+let country = null;
 async function lookUpCountry(lat, lon) {
   const me = ++asked, c = await countryAt(lat, lon);
-  if (me !== asked || !c) return;
-  $('place').value = ruleFor(c.code); showCountry(c.name);
+  if (me === asked && c) showCountry(c);
 }
-function showCountry(name) {
-  const p = $('country'), key = $('place').value;
-  p.hidden = !name;
-  if (name) p.textContent = key === 'none' ? `The map puts this field in ${name}. We have no rules on file there, so the page gives the dates only.` : `The map puts this field in ${name}, so the page uses the rules for ${PLACES[key].name}.`;
+function showCountry(c) {
+  country = c; const p = $('country'), key = ruleFor(c?.code);
+  p.hidden = !c?.name;
+  if (c?.name) p.textContent = key === 'none' ? `This is in ${c.name}. We have no rule on file there, so you will get the dates and how the river came.` : `This is in ${c.name}, and we have its rule on file.`;
 }
 
-// Drawing one yearly picture: the field in yellow and, when given, the old river in red with the line to the field.
-function paint(canvas, p, how) {
-  const c = canvas.getContext('2d'), s = canvas.width / SIDE, half = +($('half').dataset.used || 2), m = (SIDE - 1) / 2 - half;
-  if (p.image) c.drawImage(p.image, 0, 0, canvas.width, canvas.height);
-  else if (s === 1) c.putImageData(new ImageData(toRGBA(p.crop), SIDE, SIDE), 0, 0);
-  else { const t = el('canvas'); t.width = t.height = SIDE; t.getContext('2d').putImageData(new ImageData(toRGBA(p.crop), SIDE, SIDE), 0, 0); c.imageSmoothingEnabled = true; c.drawImage(t, 0, 0, canvas.width, canvas.height); }
+// ---------- Drawing one picture
+const small = Object.assign(document.createElement('canvas'), { width: SIDE, height: SIDE }), pen = small.getContext('2d');
+const VIEWS = {
+  photo: { key: [], text: 'Plants look green, sand pink and water dark blue.' },
+  water: { key: [['land', 'land'], ['water', 'water'], ['cloud', 'cloud']], text: '' },
+  bank: { key: [['gone', 'taken by the river'], ['home', 'taken, then given back']], text: '' }
+};
+function layer(p, i) {
+  const img = pen.createImageData(SIDE, SIDE), d = img.data, put = (k, r, g, b, a) => { d[k * 4] = r; d[k * 4 + 1] = g; d[k * 4 + 2] = b; d[k * 4 + 3] = a; };
+  if (view === 'water') { const g = p.whole ?? p.ground; for (let k = 0; k < g.length; k++) g[k] === 1 ? put(k, 44, 127, 148, 255) : g[k] === 0 ? put(k, 138, 154, 75, 255) : put(k, 176, 186, 188, 255); }
+  else {
+    // The first look at a place takes a moment, and is then kept.
+    bank ??= wholeBank(base.pictures.map(q => q.whole ?? q.ground), SIDE);
+    const s = bank.steps[i]; for (let k = 0; k < s.length; k++) if (s[k] === 2) put(k, 255, 122, 41, bank.taken[k] === i ? 255 : 205); else if (s[k] === 3) put(k, 255, 226, 168, 140);
+  }
+  pen.putImageData(img, 0, 0); return small;
+}
+function paint(canvas, p, { how, square = true, over = null } = {}) {
+  const c = canvas.getContext('2d'), w = canvas.width, s = w / SIDE, half = base?.half ?? +$('half').value, x0 = MIDDLE + spot.x, y0 = MIDDLE + spot.y;
+  c.imageSmoothingEnabled = true;
+  if (p.image) c.drawImage(p.image, 0, 0, w, w);
+  else { pen.putImageData(new ImageData(toRGBA(p.crop), SIDE, SIDE), 0, 0); c.drawImage(small, 0, 0, w, w); }
+  // The colours are not what the eye would see, so they are toned down a little.
+  c.save(); c.globalCompositeOperation = 'saturation'; c.globalAlpha = view === 'bank' && over != null ? .8 : .3; c.fillStyle = '#808080'; c.fillRect(0, 0, w, w); c.restore();
+  if (over != null) { c.imageSmoothingEnabled = false; c.drawImage(layer(p, over), 0, 0, w, w); }
   const lw = Math.max(1, s * .55);
-  const square = (colour, width) => { c.strokeStyle = colour; c.lineWidth = width; c.strokeRect(m * s - lw / 2, m * s - lw / 2, (2 * half + 1) * s + lw, (2 * half + 1) * s + lw); };
-  square('#10292f', lw * 2.4); square('#ffd23f', lw);
+  if (square) for (const [colour, width] of [['#10292f', lw * 2.4], ['#ffd23f', lw]]) { c.strokeStyle = colour; c.lineWidth = width; c.strokeRect((x0 - half) * s - lw / 2, (y0 - half) * s - lw / 2, (2 * half + 1) * s + lw, (2 * half + 1) * s + lw); }
   if (how?.at) {
-    const [x, y] = how.at, centre = (SIDE - 1) / 2, dx = centre - x, dy = centre - y, k = Math.max(Math.abs(dx), Math.abs(dy)), t = k ? Math.max(0, 1 - (half + 1) / k) : 0;
+    const x = how.at[0] + spot.x, y = how.at[1] + spot.y, dx = x0 - x, dy = y0 - y, k = Math.max(Math.abs(dx), Math.abs(dy)), t = k ? Math.max(0, 1 - (half + 1) / k) : 0;
     c.lineWidth = lw; c.strokeStyle = '#ff4d3d'; c.setLineDash([lw * 2.5, lw * 2]); c.beginPath(); c.moveTo((x + .5) * s, (y + .5) * s); c.lineTo((x + .5 + dx * t) * s, (y + .5 + dy * t) * s); c.stroke(); c.setLineDash([]);
     c.fillStyle = '#ff4d3d'; c.beginPath(); c.arc((x + .5) * s, (y + .5) * s, Math.max(2.5, s * 1.6), 0, 7); c.fill();
     c.strokeStyle = '#fff'; c.lineWidth = Math.max(1, s * .4); c.stroke();
   }
 }
-const look = p => p.water < .25 ? 'land' : p.water > .75 ? 'water' : 'mixed';
-const WORDS = { land: 'The field is land', water: 'The field is under water', mixed: 'The field is partly water' };
+const look = p => p.hidden || p.water == null ? 'cloud' : p.water < .25 ? 'land' : p.water > .75 ? 'water' : 'mixed';
+const WORDS = { land: 'The field is land', water: 'The field is under water', mixed: 'The field is partly water', cloud: 'Cloud hides the field' };
 const ICON = { ok: 'M4 10.5l4 4 8-9', bad: 'M5 5l10 10M15 5L5 15' };
 function icon(name) { const b = el('b'); b.innerHTML = `<svg viewBox="0 0 20 20" role="img" aria-label="${name === 'ok' ? 'Yes' : 'No'}"><path d="${ICON[name]}"/></svg>`; return b; }
 const nice = d => { const [y, m, n] = d.split('-').map(Number); return `${n}\u00a0${MONTHS[m - 1]} ${y}`; };
+const about = ha => ha < 10 ? ha.toFixed(0) : String(Math.round(ha / 10) * 10);
 
-// The first picture after each change. The film stops there for a moment and says what happened.
-let turns = new Map();
-const calm = matchMedia('(prefers-reduced-motion: reduce)');
+// ---------- The film
 function show(i) {
   const p = pictures[i]; if (!p) return;
-  $('hint').hidden = true; paint($('screen'), p); $('year').textContent = p.date.slice(0, 4);
-  $('saw').textContent = `${turns.get(i)?.caption || WORDS[look(p)]}, ${nice(p.date)}`; $('saw').classList.toggle('turn', turns.has(i));
+  now = i; $('hint').hidden = true;
+  paint($('screen'), p, { square: !base, over: base && view !== 'photo' ? i : null });
+  $('year').textContent = p.date.slice(0, 4);
+  $('saw').textContent = base && view === 'bank' ? `${about(bank.under(i))} hectares taken, ${about(bank.back(i))} given back` : `${turns.get(i)?.caption || WORDS[look(p)]}, ${nice(p.date)}`;
+  $('saw').classList.toggle('turn', view !== 'bank' && turns.has(i));
   $('screen').ariaLabel = `Satellite picture of the field. ${$('saw').textContent}.`;
-  $('scrub').value = i; $('scrub').ariaValueText = $('saw').textContent;
+  $('scrub').value = i; $('scrub').ariaValueText = `${p.date.slice(0, 4)}. ${$('saw').textContent}`;
   [...$('strip').children].forEach((b, k) => b.classList.toggle('now', k === i));
 }
 function strip() {
   $('strip').replaceChildren(...pictures.map(p => el('i', '', look(p))));
   $('scrub').max = Math.max(0, pictures.length - 1); $('scrub').disabled = !pictures.length;
 }
+function key() {
+  const box = $('key'), v = VIEWS[base ? view : 'photo']; box.replaceChildren();
+  const list = v.key.length ? v.key : [['land', 'land'], ['water', 'water'], ['mixed', 'partly water']];
+  for (const [c, t] of list) { const s = el('span'); s.append(el('i', '', c), t); box.append(s); }
+}
 function stop() { clearTimeout(timer); timer = null; }
 function play() {
   stop(); let i = 0;
-  const next = () => { show(i); if (i < pictures.length - 1) timer = setTimeout(next, turns.has(i++) ? 1300 : 280); };
+  const next = () => {
+    show(i); if (i >= pictures.length - 1) return;
+    const rest = view !== 'bank' && turns.has(i); i++; timer = setTimeout(next, rest ? 1300 : 280);
+  };
   next();
 }
 $('play').onclick = play;
+for (const b of document.querySelectorAll('.views button')) b.onclick = () => {
+  view = b.dataset.view; for (const o of document.querySelectorAll('.views button')) o.ariaPressed = String(o === b);
+  $('stage').dataset.view = view; key(); if (view === 'bank' && !calm.matches) play(); else show(now);
+};
 // Drag along the years with a finger or the mouse, or use the arrow keys.
 const yearUnder = e => { const r = $('strip').getBoundingClientRect(); return Math.min(pictures.length - 1, Math.max(0, Math.floor((e.clientX - r.left) / r.width * pictures.length))); };
-$('years').onpointerdown = e => { if (!pictures.length) return; stop(); $('years').setPointerCapture(e.pointerId); show(yearUnder(e)); };
+$('years').onpointerdown = e => { if (!pictures.length || $('scrub').disabled) return; stop(); $('years').setPointerCapture(e.pointerId); show(yearUnder(e)); };
 $('years').onpointermove = e => { if ($('years').hasPointerCapture(e.pointerId)) show(yearUnder(e)); };
 $('scrub').oninput = () => { stop(); show(+$('scrub').value); };
-
 // The years under the strip: the two changes first, then the first and last year where there is room.
 function ticks() {
   const box = $('ticks'), n = pictures.length; box.replaceChildren(); if (!n) return;
@@ -125,13 +176,77 @@ function ticks() {
   for (const [i, t] of turns) put(i, `${pictures[i].date.slice(0, 4)} ${t.word}`, 'turn', true);
   put(0, pictures[0].date.slice(0, 4)); put(n - 1, pictures[n - 1].date.slice(0, 4));
 }
-addEventListener('resize', ticks);
 function bar(share) { const b = document.querySelector('.bar'); b.hidden = share == null; if (share != null) b.firstChild.style.transform = `scaleX(${Math.min(1, share)})`; }
 
+// ---------- The square on the picture. Every place in the picture has its own forty years, so moving it is instant.
+const scale = () => { const r = $('stage').getBoundingClientRect(); return { r, s: Math.max(r.width, r.height) / SIDE }; };
+function placeSpot() {
+  if (!base) return;
+  const { r, s } = scale(), size = (base.half * 2 + 1) * s, b = $('spot');
+  b.style.width = b.style.height = `${size}px`;
+  b.style.transform = `translate(${r.width / 2 + spot.x * s - size / 2}px,${r.height / 2 + spot.y * s - size / 2}px)`;
+}
+function moveTo(x, y, done) {
+  if (!base) return;
+  const { r, s } = scale(), reach = v => Math.min(REACH, Math.floor(v / 2 / s) - base.half - 1), rx = reach(r.width), ry = reach(r.height);
+  x = Math.max(-rx, Math.min(rx, Math.round(x))); y = Math.max(-ry, Math.min(ry, Math.round(y)));
+  const moved = x !== spot.x || y !== spot.y;
+  if (moved) { stop(); spot = { x, y }; $('nudge').hidden = true; placeSpot(); update(); show(now); }
+  if (done) settle();
+}
+let grab = null;
+$('spot').onpointerdown = e => { grab = { x: e.clientX, y: e.clientY, from: { ...spot } }; $('spot').setPointerCapture(e.pointerId); };
+$('spot').onpointermove = e => { if (!grab) return; const { s } = scale(); moveTo(grab.from.x + (e.clientX - grab.x) / s, grab.from.y + (e.clientY - grab.y) / s); };
+$('spot').onpointerup = $('spot').onpointercancel = () => { if (grab) { const far = grab.from.x !== spot.x || grab.from.y !== spot.y; grab = null; if (far) { settle(); toTurn(); } } };
+$('screen').onclick = e => { const { r, s } = scale(); moveTo((e.clientX - r.left - r.width / 2) / s, (e.clientY - r.top - r.height / 2) / s, true); toTurn(); };
+// When the square is let go, the film jumps to the year the river took that place.
+function toTurn() { if (view === 'photo' && turns.size) show([...turns.keys()][0]); }
+let wait = null;
+$('spot').onkeydown = e => {
+  const m = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!m) return;
+  e.preventDefault(); moveTo(spot.x + m[0], spot.y + m[1]); clearTimeout(wait); wait = setTimeout(settle, 400);
+};
+new ResizeObserver(placeSpot).observe($('stage'));
+const spotPlace = () => { const p = placeOf(base, spot.x, spot.y); return { lat: +p.lat.toFixed(5), lon: +p.lon.toFixed(5) }; };
+// After the square has come to rest: the full answer, the map, the letter and the link follow it.
+function settle() {
+  const p = spotPlace(); if (spot.x || spot.y) markCard(null); else markCard(base.key);
+  $('lat').value = p.lat; $('lon').value = p.lon; map.set(p, metres(base.half));
+  tip(spot.x || spot.y ? 'The square on the picture moved, so the map follows it.' : `${base.name || 'Your field'}: the yellow square is the field.`);
+  answer(); write(); link();
+}
+const link = () => history.replaceState(null, '', `#${spotPlace().lat},${spotPlace().lon},${metres(base.half)},${rules}`);
+
+// ---------- The answer, worked out again for every place of the square
+function update() {
+  const r = readSpot(base.pictures, base.half, spot.x, spot.y); result = { ...base.r, ...r, ok: true }; pictures = r.pictures; turns = new Map();
+  if (!r.noisy && r.changes.length && r.changes.every(c => c.steady)) {
+    const i = Math.max(0, r.changes.findLastIndex(c => c.kind === 'lost'));
+    for (const c of r.changes.slice(i, i + 2)) {
+      const lost = c.kind === 'lost';
+      turns.set(pictures.findIndex(p => p.date === c.before), { word: !lost ? 'back' : c.how?.joined === false ? 'under water' : 'taken', caption: lost ? 'First clear picture under water' : r.changes[0].kind === 'lost' || i ? 'First clear picture as land again' : 'First clear picture as land' });
+    }
+  }
+  strip(); ticks(); $('verdict').textContent = short();
+}
+const by = c => c.before.slice(0, 4);
+function parts() { const c = result.changes, i = c.findLastIndex(x => x.kind === 'lost'); return { lost: c[i], back: i < 0 ? undefined : c[i + 1] }; }
+const NOT = { noisy: 'This spot switches between land and water too often, so there is no date for it.', unsteady: 'The river changed this spot, but the pictures cannot fix the date.' };
+function short() {
+  const c = result.changes, last = pictures.findLast(p => !p.hidden);
+  if (!last) return 'Cloud hides this spot.';
+  if (result.noisy) return NOT.noisy;
+  if (!c.length) return last.water > .5 ? 'This spot is under water in every year we can see.' : 'The river has not taken this spot in any year we can see.';
+  if (c.some(x => !x.steady)) return NOT.unsteady;
+  const { lost, back } = parts();
+  if (!lost) return `This spot came out of the river by ${by(c[0])}.`;
+  const river = lost.how?.joined !== false;
+  return `${river ? 'The river took this field' : 'This field went under water'} by ${by(lost)}${back ? ` and ${river ? 'gave it back' : 'it came back'} by ${by(back)}.` : '. It is still under water.'}`;
+}
 const years = s => { const a = Math.round(s.least), b = Math.round(s.most); return a < 1 ? `less than about ${b} year${b > 1 ? 's' : ''}` : a === b ? `about ${a} year${a > 1 ? 's' : ''}` : `about ${a} to ${b} years`; };
 
 function figure(p, title, how) {
-  const f = el('figure'), c = el('canvas'); c.width = c.height = SIDE * 3; paint(c, p, how);
+  const f = el('figure'), c = el('canvas'); c.width = c.height = SIDE * 3; c.role = 'img'; c.ariaLabel = `${title}, ${nice(p.date)}`; paint(c, p, { how });
   const cap = el('figcaption'); cap.append(el('b', nice(p.date)), title, el('small', p.striped ? `${p.id}. Grey stripes: Landsat 7 has missed these lines since 2003.` : p.id)); f.append(c, cap); return f;
 }
 function howText(h) {
@@ -156,77 +271,98 @@ function checks(r, n) {
   return ul;
 }
 
-// Builds the full answer and returns it in one line, for the place under the film.
-function answer(r, ctx) {
-  let short = 'We cannot give dates for this field.';
-  const box = el('div', '', 'sheet'), changes = r.changes || [], place = PLACES[$('place').value];
-  const now = new Date(), head = el('div', '', 'printhead'), today = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
-  head.append(el('b', 'When the River Moved: what the satellites saw at one place'), el('span', `Place ${ctx.lat}, ${ctx.lon}, a square of ${(ctx.half * 2 + 1) * 30} m. Printed on ${nice(today)}${ctx.saved ? ` from pictures saved on ${nice(ctx.saved)}` : ''}. Anyone can repeat this reading at the same place.`));
+
+function answer() {
+  const r = result, box = el('div', '', 'sheet'), changes = r.changes || [], place = PLACES[rules], at = spotPlace(), seen = pictures.filter(p => !p.hidden);
+  const today = new Date(), head = el('div', '', 'printhead');
+  head.append(el('b', 'When the River Moved: what the satellites saw at one place'), el('span', `Place ${at.lat}, ${at.lon}, a square of ${metres(base.half)} m. Printed on ${nice(`${today.getFullYear()}-${today.getMonth() + 1}-${today.getDate()}`)}${base.saved ? ` from pictures saved on ${nice(base.saved)}` : ''}. Anyone can repeat this reading at the same place.`));
   box.append(head);
-  const cols = el('div', '', 'cols');
-  const cannot = why => box.append(el('h2', 'We cannot give dates for this field.'), el('p', why));
-  if (!r.ok) cannot(r.reason);
-  else if (r.noisy) cannot('The field switches between land and water too often in the pictures. It may lie on the edge of the river, or be flooded farmland. Try marking a spot further from the bank.');
-  else if (!changes.length) box.append(el('h2', short = pictures.at(-1).water > .5 ? 'This field is under water in every year we can see.' : 'The river has not taken this field in any year we can see.'), el('p', `We read ${pictures.length} pictures from ${pictures[0].date.slice(0, 4)} to ${pictures.at(-1).date.slice(0, 4)}.`));
-  else if (changes.some(c => !c.steady)) cannot('The river did change here, but the date depends on the exact spot or rests on a single picture. We will not guess.');
+  const cols = el('div', '', 'cols'), cannot = why => box.append(el('h2', 'We cannot give dates for this spot.'), el('p', why, 'lede'));
+  const { lost, back } = parts(), steady = changes.length && !r.noisy && changes.every(c => c.steady);
+  if (!seen.length) cannot('Cloud hides it in every picture.');
+  else if (r.noisy) cannot('It switches between land and water too often in the pictures. It may lie on the edge of the river, or be flooded farmland. Try a spot further from the bank.');
+  else if (!changes.length) box.append(el('h2', short()), el('p', `We read ${seen.length} pictures from ${seen[0].date.slice(0, 4)} to ${seen.at(-1).date.slice(0, 4)}. Drag the square towards the river to find land that it did take.`, 'lede'));
+  else if (!steady) cannot('The river did change this spot, but the date depends on the exact place of the square or rests on a single picture. We will not guess.');
+  else if (!lost) box.append(el('h2', `This spot came out of the river between ${nice(changes[0].after)} and ${nice(changes[0].before)}.`), el('p', 'The pictures do not go back far enough to show when it was lost.', 'lede'));
   else {
-    const i = changes.findLastIndex(c => c.kind === 'lost'), lost = changes[i], back = changes[i + 1];
-    if (!lost) { short = `This field came out of the river by ${changes[0].before.slice(0, 4)}.`; box.append(el('h2', `This field came out of the river between ${nice(changes[0].after)} and ${nice(changes[0].before)}.`), el('p', 'The pictures do not go back far enough to show when it was lost.')); }
-    else {
-      const h = lost.how, river = h.joined !== false;
-      box.append(el('h2', river ? `The river took this field between ${nice(lost.after)} and ${nice(lost.before)}.` : `This field went under water between ${nice(lost.after)} and ${nice(lost.before)}.`));
-      const by = d => d.before.slice(0, 4);
-      short = `${river ? 'The river took this field' : 'This field went under water'} by ${by(lost)}${back ? ` and ${river ? 'gave it back' : 'it came back'} by ${by(back)}.` : '. It is still under water.'}`;
-      if (!river) box.append(el('p', 'The water on the field does not join a river in the picture. It may be a pond or flooded fields, so we do not say that a river took it.'));
-      box.append(el('p', back ? `It came back as land between ${nice(back.after)} and ${nice(back.before)}. The field was gone for ${years(span(lost, back))}.` : `It is still under water in the latest picture, from ${nice(pictures.at(-1).date)}.`, 'lede'));
-      if (changes.length > 2) box.append(el('p', `The pictures show ${changes.length} changes in all. This is the latest loss.`));
-      const shots = el('div', '', 'shots'), at = p => pictures.find(x => x.date === p);
-      shots.append(figure(at(lost.after), 'Last clear picture as land', h), figure(at(lost.before), 'First clear picture under water', h));
-      if (back) shots.append(figure(at(back.after), 'Last clear picture under water'), figure(at(back.before), 'First clear picture as land again'));
-      box.append(shots);
-      // With only two pictures, the explanation stands beside them.
-      const how = el('section'), law = el('section'); (back ? cols : shots).append(how); cols.append(law);
-      how.append(el('h3', 'How the river came'), el('p', howText(h)));
-      if (h.at) how.append(el('p', `On ${back ? 'the first two' : 'both'} pictures, the red dot marks the nearest part of that water before the loss${h.gap > 200 ? ', and the dashed line runs to the field' : ''}.`, 'small'));
-      law.append(el('h3', `What the law asks: ${place.name}`)); const ul = el('ul', '', 'law'); law.append(ul);
-      for (const [k, t] of place.read({ lost, back })) { const li = el('li', '', k); li.append(el('b', { rule: 'Rule', here: 'Here', yes: 'Fits', no: 'Against', unsure: 'Unclear', note: 'Note' }[k]), t); ul.append(li); }
-      if (place.sources.length) { const p = el('p', 'Sources: ', 'small'); place.sources.forEach(([n, u], k) => { const a = el('a', n); a.href = u; a.target = '_blank'; a.rel = 'noopener'; p.append(k ? '; ' : '', a); }); law.append(p); }
-    }
+    const h = lost.how, river = h.joined !== false;
+    box.append(el('h2', river ? `The river took this field between ${nice(lost.after)} and ${nice(lost.before)}.` : `This field went under water between ${nice(lost.after)} and ${nice(lost.before)}.`));
+    if (!river) box.append(el('p', 'The water on the field does not join a river in the picture. It may be a pond or flooded fields, so we do not say that a river took it.'));
+    box.append(el('p', back ? `It came back as land between ${nice(back.after)} and ${nice(back.before)}. The field was gone for ${years(span(lost, back))}.` : `It is still under water in the latest picture, from ${nice(seen.at(-1).date)}.`, 'lede'));
+    if (changes.length > 2) box.append(el('p', `The pictures show ${changes.length} changes in all. This is the latest loss.`));
+    const shots = el('div', '', 'shots'), on = d => pictures.find(x => x.date === d);
+    shots.append(figure(on(lost.after), 'Last clear picture as land', h), figure(on(lost.before), 'First clear picture under water', h));
+    if (back) shots.append(figure(on(back.after), 'Last clear picture under water'), figure(on(back.before), 'First clear picture as land again'));
+    box.append(shots);
+    // With only two pictures, the explanation stands beside them.
+    const how = el('section'), law = el('section', '', 'rule'); (back ? cols : shots).append(how); cols.append(law);
+    how.append(el('h3', 'How the river came'), el('p', howText(h)));
+    if (h.at) how.append(el('p', `On ${back ? 'the first two' : 'both'} pictures, the red dot marks the nearest part of that water before the loss${h.gap > 200 ? ', and the dashed line runs to the field' : ''}.`, 'small'));
+    // The rule can be changed here, to see what the same river would mean somewhere else.
+    const title = el('h3'), pick = el('select'); pick.ariaLabel = 'Country'; pick.id = 'rules';
+    for (const [k, p] of Object.entries(PLACES)) pick.add(new Option(p.name, k, false, k === rules));
+    pick.onchange = () => { rules = pick.value; answer(); link(); $('rules').focus(); };
+    title.append('What the law asks in ', pick, el('span', place.name, 'only-print')); law.append(title); const ul = el('ul', '', 'law'); law.append(ul);
+    for (const [k, t] of place.read({ lost, back })) { const li = el('li', '', k); li.append(el('b', { rule: 'Rule', here: 'Here', yes: 'Fits', no: 'Against', unsure: 'Unclear', note: 'Note' }[k]), t); ul.append(li); }
+    if (place.sources.length) { const p = el('p', 'Sources: ', 'small'); place.sources.forEach(([n, u], k) => { const a = el('a', n); a.href = u; a.target = '_blank'; a.rel = 'noopener'; p.append(k ? '; ' : '', a); }); law.append(p); }
   }
   const sure = el('section');
-  if (r.ok) sure.append(el('h3', 'How sure is this?'), checks(r, pictures.length), el('p', `Place ${ctx.lat}, ${ctx.lon}, a square of ${(ctx.half * 2 + 1) * 30} m. ${pictures.length} Landsat pictures from ${pictures[0]?.date.slice(0, 4)} to ${pictures.at(-1)?.date.slice(0, 4)}, one a year where the sky was clear.`, 'small'));
-  if (ctx.saved) {
-    const p = el('p', `These pictures were saved from the archive on ${nice(ctx.saved)}, so this example opens at once.`, 'saved'), b = el('button', 'Read them again live');
-    b.type = 'button'; b.onclick = () => { $('half').value = '2'; $('form').requestSubmit(); }; sure.append(p, b);
+  if (seen.length) sure.append(el('h3', 'How sure is this?'), checks(r, seen.length), el('p', `Place ${at.lat}, ${at.lon}, a square of ${metres(base.half)} m. ${seen.length} Landsat pictures from ${seen[0].date.slice(0, 4)} to ${seen.at(-1).date.slice(0, 4)}, one a year where the sky was clear.`, 'small'));
+  if (base.saved) {
+    const p = el('p', `These pictures were saved from the archive on ${nice(base.saved)}, so this example opens at once.`, 'saved'), b = el('button', 'Read them again live');
+    b.type = 'button'; b.onclick = () => $('form').requestSubmit(); sure.append(p, b);
   }
   if (sure.children.length) cols.append(sure);
   if (cols.children.length) box.append(cols);
-  const foot = el('div', '', 'foot'); box.append(foot);
-  foot.append(el('p', 'This is not proof of who owns the land. It shows what the satellites saw at the place you marked.', 'warn'));
-  const b = el('button', 'Print this page', 'print'); b.type = 'button'; b.onclick = () => print(); foot.append(b);
+  const foot = el('div', '', 'foot'), b = el('button', 'Print this page', 'print'); b.type = 'button'; b.onclick = () => print();
+  foot.append(el('p', 'This is not proof of who owns the land. It shows what the satellites saw at the place you marked.', 'warn'), b); box.append(foot);
   $('answer').replaceChildren(box);
-  return short;
+  $('take').hidden = !(steady && lost);
 }
 
+// ---------- The letter
+for (const [k, n] of Object.entries(LANGUAGES)) $('lang').add(new Option(n, k));
+const say = t => { $('done').textContent = t; };
+function theLetter() {
+  const { lost, back } = parts(), d = new Date(), pad = n => String(n).padStart(2, '0'), ids = [lost.after, lost.before, ...(back ? [back.after, back.before] : [])].map(x => pictures.find(p => p.date === x).id);
+  return letter({ lang: $('lang').value, name: $('who').value.trim(), plot: $('plot').value.trim(), office: $('office').value.trim(), ...spotPlace(), metres: metres(base.half), lost, back, latest: pictures.findLast(p => !p.hidden).date, today: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`, ids });
+}
+function write() {
+  say(''); $('translated').hidden = $('lang').value === 'en';
+  if ($('take').hidden) return;
+  const l = theLetter(), dl = el('dl'), ul = el('ul'); $('paper').lang = $('lang').value;
+  for (const [a, b] of l.head) dl.append(el('dt', a), el('dd', b));
+  ul.append(...l.facts.map(f => el('li', f)));
+  $('paper').replaceChildren(el('h3', l.title), dl, el('p', l.ask), ul, el('p', l.close), el('p', l.please), el('p', l.sign, 'sign'), el('p', l.pictures, 'names'));
+}
+for (const id of ['lang', 'who', 'plot', 'office']) $(id).oninput = write;
+$('letter-form').onsubmit = e => e.preventDefault();
+const copy = async (text, ok) => { try { await navigator.clipboard.writeText(text); say(ok); } catch { say('This browser did not allow copying. Select the text and copy it by hand.'); } };
+$('copy-letter').onclick = () => copy(asText(theLetter()), 'The letter is copied.');
+$('copy-link').onclick = () => copy(location.href, 'The link is copied. It opens this field with the same answer.');
+$('save-table').onclick = () => {
+  const used = pictures.filter(p => !p.hidden), state = new Map(used.map((p, i) => [p.date, result.state[i]])), a = el('a'), p = spotPlace();
+  a.href = URL.createObjectURL(new Blob([asTable(pictures, state)], { type: 'text/csv' })); a.download = `river-${p.lat}-${p.lon}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); say('The readings are saved as a file.');
+};
+$('print-letter').onclick = () => { document.body.classList.add('with-letter'); print(); };
+addEventListener('afterprint', () => document.body.classList.remove('with-letter'));
+
+// ---------- Opening a field: a saved example, or a live reading
 function begin(text, live) {
-  stop(); pictures = []; turns = new Map(); $('ticks').replaceChildren(); $('verdict').textContent = ''; $('more').hidden = true; $('answer').replaceChildren(); $('strip').replaceChildren(); $('play').hidden = true;
-  $('year').textContent = $('saw').textContent = ''; const c = $('screen'); c.getContext('2d').clearRect(0, 0, c.width, c.height);
+  stop(); base = null; bank = null; result = null; pictures = []; turns = new Map(); spot = { x: 0, y: 0 };
+  for (const id of ['ticks', 'answer', 'strip']) $(id).replaceChildren();
+  $('verdict').textContent = $('year').textContent = $('saw').textContent = ''; $('more').hidden = $('play').hidden = $('spot').hidden = $('take').hidden = document.querySelector('.views').hidden = true; $('scrub').disabled = true;
+  const c = $('screen'); c.getContext('2d').clearRect(0, 0, c.width, c.height); key();
   $('hint').hidden = false; $('hint').textContent = text; go.disabled = live; go.textContent = live ? 'Reading the archive…' : 'Look back in time'; bar(live ? 0 : null);
 }
-function finish(r, ctx) {
-  pictures = r.pictures; strip(); bar(null);
-  if (r.ok && !r.noisy && r.changes?.length && r.changes.every(c => c.steady)) {
-    const i = Math.max(0, r.changes.findLastIndex(c => c.kind === 'lost'));
-    for (const c of r.changes.slice(i, i + 2)) {
-      const lost = c.kind === 'lost';
-      turns.set(pictures.findIndex(p => p.date === c.before), { word: !lost ? 'back' : c.how?.joined === false ? 'under water' : 'taken', caption: lost ? 'First clear picture under water' : i || r.changes[0].kind === 'lost' ? 'First clear picture as land again' : 'First clear picture as land' });
-    }
-  }
-  $('verdict').textContent = answer(r, ctx); $('more').hidden = false; ticks();
-  if (pictures.length) { $('play').hidden = false; if (calm.matches) show([...turns.keys()][0] ?? pictures.length - 1); else play(); } else { $('hint').hidden = false; $('hint').textContent = r.reason || 'No clear pictures were found.'; }
+function finish(r, about) {
+  bar(null);
+  if (!r.ok || !r.pictures.length) { fail(r.reason || 'No clear pictures of this place were found.'); return; }
+  base = { ...about, r, pictures: r.pictures }; $('verdict').textContent = '';
+  update(); placeSpot(); key(); $('spot').hidden = $('play').hidden = $('more').hidden = document.querySelector('.views').hidden = false; settle();
+  if (calm.matches) show([...turns.keys()][0] ?? pictures.length - 1); else play();
 }
-function fail(text) { bar(null); $('hint').hidden = false; $('hint').textContent = text; }
-
+function fail(text) { bar(null); $('verdict').textContent = ''; $('hint').hidden = false; $('hint').textContent = text; }
 // Brings the film into view when it is not there already.
 function toFilm() {
   const r = $('film').getBoundingClientRect();
@@ -234,39 +370,58 @@ function toFilm() {
 }
 
 async function openExample(ex, scroll) {
-  const me = ++run;
-  $('lat').value = ex.lat; $('lon').value = ex.lon; $('place').value = ex.place; $('half').value = '2'; $('half').dataset.used = '2';
-  $('country').hidden = true; mark(true, 13); markCard(ex.key); tip(`${ex.name}: the yellow square is the field.`);
-  begin('Opening the saved pictures…', false);
-  if (scroll) toFilm();
+  const me = ++run; asked++;
+  $('lat').value = ex.lat; $('lon').value = ex.lon; $('half').value = '2'; rules = ex.place; country = null; $('country').hidden = true;
+  mark(true, 13); markCard(ex.key);
+  begin('Opening the saved pictures…', false); if (scroll) toFilm();
   try {
-    const saved = await (await fetch(`examples/${ex.key}.json`)).json();
-    const r = await fromSaved(saved, 2, async src => { const i = new Image(); i.src = src; await i.decode(); return i; });
-    if (me === run) finish(r, { lat: ex.lat, lon: ex.lon, half: 2, saved: saved.saved });
-  } catch (err) { if (me === run) fail(`The saved example could not be opened (${err.message}).`); }
+    const answer = await fetch(`examples/${ex.key}.json`); if (!answer.ok) throw new Error(`the page answered ${answer.status}`);
+    const saved = await answer.json(), r = await fromSaved(saved, 2, async src => { const i = new Image(); i.src = src; await i.decode(); return i; });
+    if (me === run) finish(r, { lat: ex.lat, lon: ex.lon, half: 2, saved: saved.saved, key: ex.key, name: ex.name });
+  } catch (err) { if (me === run) fail(`The saved example could not be opened (${err.message}). Please reload the page.`); }
 }
 
+// While the archive is read, the years come coarse to fine, and the first answer gets narrower with every picture.
+function soFar(found, total) {
+  const read = `${found.length} of ${total} years read`, { changes } = findChanges(found), i = changes.findLastIndex(c => c.kind === 'lost'), lost = changes[i], back = changes[i + 1];
+  const y = k => found[k].date.slice(0, 4), when = c => y(c.index - 1) === y(c.index) ? `in ${y(c.index)}` : `between ${y(c.index - 1)} and ${y(c.index)}`;
+  if (found.length < 4 || !lost) return `${read}.`;
+  return `Taken ${when(lost)}${back ? `, back ${when(back)}` : ''}? ${read}.`;
+}
 $('form').onsubmit = async e => {
   e.preventDefault();
-  const p = spot();
+  const p = typed();
   if (!valid(p)) { tip('Please tap the map to mark a field first.', true); return; }
-  const me = ++run, half = +$('half').value;
-  mark(true); $('half').dataset.used = half; markCard(null);
-  begin('Looking for clear pictures. This takes up to a minute.', true); toFilm();
-  let total = 0;
+  const me = ++run, half = +$('half').value, old = base?.saved ? rules : null; let plan = [], found = [];
+  mark(true); markCard(null); begin('Looking for clear pictures…', true); toFilm();
+  const where = country ? Promise.resolve(country) : old ? null : countryAt(p.lat, p.lon);
+  const cells = () => { const have = new Map(found.map(f => [f.year, look(f)])); $('strip').replaceChildren(...plan.map(y => el('i', '', have.get(y) ?? 'empty'))); };
   try {
     const r = await investigate({
       lat: p.lat, lon: p.lon, half,
-      onPlan: x => { if (me === run) total = x.years; },
+      onPlan: x => { if (me === run) { plan = x.years; cells(); $('hint').textContent = `Reading ${plan.length} years, one picture for each…`; } },
       onPicture: x => {
         if (me !== run) return;
-        pictures.push(x); pictures.sort((a, b) => a.date < b.date ? -1 : 1); strip(); show(pictures.indexOf(x));
-        go.textContent = `Reading the archive… ${pictures.length} years`; $('verdict').textContent = `Reading the archive: ${pictures.length}${total ? ` of ${total}` : ''} years`; if (total) bar(pictures.length / total);
+        found.push(x); found.sort((a, b) => a.date < b.date ? -1 : 1); pictures = found; cells(); show(found.indexOf(x));
+        [...$('strip').children].forEach((b, k) => b.classList.toggle('now', plan[k] === x.year));
+        go.textContent = `Reading the archive… ${found.length} of ${plan.length}`; bar(found.length / plan.length); $('verdict').textContent = soFar(found, plan.length);
       }
     });
-    if (me === run) finish(r, { lat: p.lat, lon: p.lon, half });
+    const c = where && await where;
+    if (me === run) { if (old) rules = old; else { rules = ruleFor(c?.code); if (c) showCountry(c); } finish(r, { lat: p.lat, lon: p.lon, half }); }
   } catch (err) { if (me === run) fail(`The satellite archive did not answer (${err.message}). Please try again in a minute, or open one of the examples above.`); }
   finally { if (me === run) { go.disabled = false; go.textContent = 'Look back in time'; } }
 };
 
-openExample(EXAMPLES[0], false);
+// A link such as #24.17270,89.79280,150,bd opens that field again.
+function open() {
+  const m = /^#(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)(?:,(90|150|210))?(?:,([a-z]+))?$/.exec(location.hash);
+  if (!m) return openExample(EXAMPLES[0], false);
+  const ex = EXAMPLES.find(x => Math.abs(x.lat - m[1]) < 1e-4 && Math.abs(x.lon - m[2]) < 1e-4);
+  if (ex && (!m[3] || m[3] === '150')) return openExample(ex, false);
+  $('lat').value = m[1]; $('lon').value = m[2]; $('half').value = String(((+m[3] || 150) / 30 - 1) / 2); mark(true, 13); country = null;
+  if (PLACES[m[4]]) base = { saved: true }, rules = m[4];
+  $('form').requestSubmit();
+}
+addEventListener('hashchange', open);
+open();

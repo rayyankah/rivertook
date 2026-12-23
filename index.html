@@ -22,11 +22,15 @@
   </section>
 
   <section class="film" id="film" aria-label="What the satellites saw">
-    <div class="screen"><canvas id="screen" width="484" height="484" role="img" aria-label="Satellite picture of the field"></canvas><b id="year"></b><span id="saw"></span><p id="hint">Your field will appear here, one picture for each year.</p><div class="bar" hidden><i></i></div></div>
+    <div class="screen" id="stage"><canvas id="screen" width="968" height="968" role="img" aria-label="Satellite picture of the field"></canvas>
+      <button type="button" id="spot" aria-label="The field. Use the arrow keys to move it to another spot." hidden><span id="nudge">Drag me anywhere</span></button>
+      <b id="year"></b>
+      <div class="views" role="group" aria-label="What to show" hidden><button type="button" data-view="photo" aria-pressed="true">Satellite</button><button type="button" data-view="water" aria-pressed="false">Water</button><button type="button" data-view="bank" aria-pressed="false">Whole bank</button></div>
+      <span id="saw"></span><p id="hint">Your field will appear here, one picture for each year.</p><div class="bar" hidden><i></i></div></div>
     <div id="years"><div id="strip"></div><input id="scrub" type="range" min="0" max="0" value="0" aria-label="Year of the picture" disabled></div>
     <div id="ticks" aria-hidden="true"></div>
     <div class="said"><p id="verdict"></p><button type="button" id="play" hidden>Play again</button></div>
-    <p class="key"><span><i class="land"></i>land</span><span><i class="water"></i>water</span><span><i class="mixed"></i>partly water</span><a href="#answer" id="more" hidden>See the full answer</a></p>
+    <p class="key"><span id="key"></span><a href="#answer" id="more" hidden>See the full answer</a></p>
   </section>
 
   <section class="ask" aria-labelledby="pick-title">
@@ -35,6 +39,7 @@
       <label class="hide" for="q">Search for a place</label>
       <input id="q" type="search" placeholder="Search for a town or village" autocomplete="off">
       <button>Find</button>
+      <button type="button" id="here" title="Marks the place where you are standing">I am there now</button>
     </form>
     <div id="found" aria-live="polite" hidden></div>
   </section>
@@ -47,7 +52,6 @@
     <p class="tip" id="tip">Drag the map to the river, then tap the field. The yellow square is the ground that will be checked.</p>
     <form id="form">
       <label>Field size <select id="half"><option value="1">90 m square</option><option value="2" selected>150 m square</option><option value="3">210 m square</option></select></label>
-      <label>Whose rules? <select id="place"></select></label>
       <details class="where"><summary>Coordinates</summary>
         <div class="two"><label>Latitude <input id="lat" inputmode="decimal" autocomplete="off"></label><label>Longitude <input id="lon" inputmode="decimal" autocomplete="off"></label></div>
       </details>
@@ -58,11 +62,38 @@
   </section>
 
   <section id="answer" aria-label="The full answer" aria-live="polite"></section>
+  <section id="take" aria-labelledby="take-title" hidden>
+    <h2 id="take-title">Take it to the land office</h2>
+    <form id="letter-form">
+      <p>This letter asks the office to check the dates. What you type stays on this page.</p>
+      <label>Language <select id="lang"></select></label>
+      <label>Your name <input id="who" autocomplete="name"></label>
+      <label>The land <input id="plot" placeholder="Village, plot and record number" autocomplete="off"></label>
+      <label>The office <input id="office" autocomplete="off"></label>
+      <div class="buttons"><button type="button" class="strong" id="print-letter">Print letter and evidence</button><button type="button" id="copy-letter">Copy the letter</button><button type="button" id="copy-link">Copy a link to this field</button><button type="button" id="save-table">Save the readings (CSV)</button></div>
+      <p id="done" role="status"></p>
+      <p class="small" id="translated" hidden>This translation was made with the help of AI. Ask someone who reads the language to check it before you send it.</p>
+    </form>
+    <article id="paper"></article>
+  </section>
+
+  <section class="about" id="about" aria-label="About this page">
+    <div><h2>Why the date matters</h2>
+      <p>One published estimate says that rivers displace <a href="https://www.frontiersin.org/journals/water/articles/10.3389/frwa.2025.1634249/full">roughly 200,000 people a year</a> in the Ganges, Brahmaputra and Meghna delta alone.</p>
+      <p>Land papers show who owned a field, not when it left or came back. In <a href="https://supremecourt.gov.bd/resources/documents/2102331_CR_998_2022.pdf">one court case in Bangladesh</a>, the family and the government were 40 years apart on the year the land returned.</p>
+      <p>Worldwide, <a href="https://science.nasa.gov/missions/landsat/tracking-surface-water-changes-over-the-past-30-years">115,000 km² of land turned into water</a> between 1985 and 2015, from all causes together.</p></div>
+    <div><h2>How it decides</h2>
+      <ol><li>It compares only the same three months of each year, because every river is wider in flood.</li><li>Water throws back green light and swallows short infrared, so each 30 m square is read as land or water.</li><li>One odd year is never enough. A change has to be seen clearly at least twice.</li><li>It looks at the ground between the old river and the field. If that still stands, the river cut a new bed.</li></ol>
+      <p>These are fixed rules, not a chatbot, so the same field and pictures always give the same dates.</p></div>
+    <div><h2>How often it is right</h2>
+      <p><b>90.6%</b> of the land that two different satellites both call lost gets the same winter from each, and <b>96.3%</b> is within one winter. They agree on whether land was lost in 78.5% of cases.</p>
+      <p>We checked “washed away” and “new bed” by eye on <b>40 fields</b>. No confident answer was wrong, and on 18 of them it said that it cannot tell.</p>
+      <p>No court or land office has reviewed it. <a href="https://github.com/rayyankah/when-the-river-moved">The method and the results are on GitHub</a>.</p></div>
+  </section>
 </main>
 <footer>
-  <p>This page never says who owns land. It dates the place you mark, and cannot know that the place is your plot. Nothing you mark is stored. The place is sent only to the satellite archive, the map server and, when you search or mark, the place search and the country lookup.</p>
+  <p>This page never says who owns land. It dates the place you mark, and cannot know that the place is your plot. Your readings are kept only in this browser. The place you mark is sent to the satellite archive, the map server and the country lookup, and a name you search for goes to the place search.</p>
   <p>Pictures: Landsat, courtesy of the U.S. Geological Survey, read through Microsoft Planetary Computer. Map: Sentinel-2 cloudless 2023 by EOX IT Services (contains modified Copernicus Sentinel data, CC BY-NC-SA 4.0), names from OpenStreetMap. Place search: Open-Meteo. Country lookup: OpenStreetMap Nominatim.</p>
-  <p><a href="https://github.com/rayyankah/when-the-river-moved">Code and method on GitHub</a></p>
 </footer>
 <script type="module" src="src/app.js"></script>
 </body>

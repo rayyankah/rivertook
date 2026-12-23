@@ -43,22 +43,30 @@ export function makeMap(el, { lat, lon, zoom, onMark }) {
     const k = 2 ** (nz - z), ox = px - el.clientWidth / 2, oy = py - el.clientHeight / 2;
     x = (x + ox) * k - ox; y = (y + oy) * k - oy; z = nz; draw();
   }
-  let down = null;
-  el.addEventListener('pointerdown', e => { if (e.target.closest('button,a')) return; down = { x: e.clientX, y: e.clientY, moved: false }; el.setPointerCapture(e.pointerId); });
+  let down = null, spread = 0;
+  const fingers = new Map(), apart = () => { const [a, b] = [...fingers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+  el.addEventListener('pointerdown', e => { if (e.target.closest('button,a')) return; fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (fingers.size === 2) { down = null; spread = apart(); return; } down = { x: e.clientX, y: e.clientY, moved: false }; el.setPointerCapture(e.pointerId); });
   el.addEventListener('pointermove', e => {
+    if (fingers.has(e.pointerId)) fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (fingers.size === 2) {
+      const d = apart(), r = el.getBoundingClientRect(), [a, b] = [...fingers.values()];
+      if (d > spread * 1.5 || d < spread / 1.5) { zoomBy(d > spread ? 1 : -1, (a.x + b.x) / 2 - r.left, (a.y + b.y) / 2 - r.top); spread = d; }
+      return;
+    }
     if (!down) return;
     const dx = e.clientX - down.x, dy = e.clientY - down.y;
     if (!down.moved && Math.hypot(dx, dy) < 6) return;
     down.moved = true; x -= dx; y -= dy; down.x = e.clientX; down.y = e.clientY; draw();
   });
   el.addEventListener('pointerup', e => {
+    fingers.delete(e.pointerId);
     if (down && !down.moved) {
       const r = el.getBoundingClientRect();
       onMark({ lat: toLat(y + e.clientY - r.top - r.height / 2, z), lon: ((toLon(x + e.clientX - r.left - r.width / 2, z) + 540) % 360) - 180 });
     }
     down = null;
   });
-  el.addEventListener('pointercancel', () => { down = null; });
+  el.addEventListener('pointercancel', e => { fingers.delete(e.pointerId); down = null; });
   let last = 0;
   el.addEventListener('wheel', e => { e.preventDefault(); if (e.timeStamp - last < 120) return; last = e.timeStamp; const r = el.getBoundingClientRect(); zoomBy(e.deltaY < 0 ? 1 : -1, e.clientX - r.left, e.clientY - r.top); }, { passive: false });
   el.querySelector('.in').onclick = () => zoomBy(1);

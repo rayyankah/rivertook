@@ -6,9 +6,9 @@ export const span = (lost, back) => ({
 });
 
 export const PLACES = {
-  none: { name: 'Another place', sources: [], read: () => [['note', 'We have no rule on file for this place. The dates above still stand on their own. Ask a local lawyer or land office which of them matter.']] },
+  none: { name: 'another country', sources: [], read: () => [['note', 'We have no rule on file for this country, because we only use laws that we could read ourselves. The dates still stand on their own. Ask a local lawyer or land office which of them matter.']] },
   us: {
-    name: 'United States',
+    name: 'the United States',
     sources: [['Oklahoma v. Texas, 260 U.S. 606 (1922), pages 636 to 638', 'https://www.govinfo.gov/content/pkg/USREPORTS-260/pdf/USREPORTS-260-606.pdf'], ['Moving Water, Texas Real Estate Research Center (2022)', 'https://trerc.tamu.edu/wp-content/uploads/files/PDFs/Articles/2361.pdf']],
     read: ({ lost }) => {
       const w = lost.how?.word;
@@ -28,12 +28,38 @@ export const PLACES = {
       how(lost), ['note', 'Read the words on the title first. They decide which rule applies.']]
   },
   ph: {
-    name: 'Philippines',
+    name: 'the Philippines',
     sources: [['Civil Code, articles 457, 459, 461 and 463', 'https://lawphil.net/statutes/repacts/ra1949/ra_386_1949.html']],
     read: ({ lost }) => [
       ['rule', 'Land that a river slowly adds belongs to the owner of that bank. If the river splits and cuts a piece off, the owner keeps it. If it takes a new course, the owners who lost land share the old bed.'],
       how(lost),
       ['note', 'A piece that is torn off and carried to another estate must be removed within two years.']]
+  },
+  es: {
+    name: 'Spain',
+    sources: [['Código Civil, articles 366, 368, 372 and 374', 'https://www.boe.es/buscar/act.php?id=BOE-A-1889-4763']],
+    read: ({ lost, back }) => [
+      ['rule', 'Land that a river slowly adds belongs to the owner of that bank. If a navigable river opens a new bed across private land, the new bed becomes public, and the owner gets the land back whenever the water leaves it dry again.'],
+      how(lost),
+      ...(lost.how?.word === 'new bed' ? [back ? ['yes', 'The river has left this new bed again, so if it counts as navigable, the owner gets this land back.'] : ['note', 'If the river counts as navigable, the land is public for as long as the water stays.']] : []),
+      ['note', 'Land that the river cuts off, or surrounds with its branches, stays the owner’s.']]
+  },
+  br: {
+    name: 'Brazil',
+    sources: [['Código Civil, articles 1.250 to 1.252', 'https://www.planalto.gov.br/ccivil_03/leis/2002/l10406compilada.htm']],
+    read: ({ lost }) => [
+      ['rule', 'Land that a river slowly adds belongs to the owner of that bank. If the river leaves its bed, the owners on both banks get the old bed, and the owners whose land it now crosses are not paid.'],
+      how(lost),
+      ['note', 'A piece torn off and joined to other land must be claimed within one year. After that, the other owner keeps it without paying.']]
+  },
+  in: {
+    name: 'India (Bengal regulation)',
+    sources: [['Bengal Alluvion and Diluvion Regulation 1825, section 4', 'https://bhumipedia.land.gov.bd/uploads/PDF/Act/THE_BENGAL_ALLUVION_AND_DILUVION_REGULATION_1825.pdf']],
+    read: ({ lost }) => [
+      ['rule', 'Land that a river slowly adds belongs to the holder of the land it joins. If the river suddenly changes its course and cuts through an estate, land that can still be recognised stays its first owner’s.'],
+      how(lost),
+      ...(lost.how?.word === 'new bed' ? [['yes', 'A new bed is a change of course, so the second half of the rule is the one to ask about.']] : []),
+      ['note', 'This rule was made for Bengal in 1825. Ask whether your state still uses it.']]
   },
   bd: {
     name: 'Bangladesh',
@@ -50,7 +76,7 @@ export const PLACES = {
     }
   }
 };
-const LIMIT = ['note', 'One family can hold at most 60 bighas in total. Land raised by government works is not covered.'];
+const LIMIT = ['note', 'One family can hold at most 60 bighas (a local measure) in total. Land raised by government works is not covered.'];
 function how(lost) {
   const w = lost.how?.word;
   if (w === 'new bed') return ['here', 'The pictures show a new bed: the land between the old river and this field was still standing.'];
