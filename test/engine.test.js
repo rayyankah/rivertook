@@ -1,3 +1,4 @@
+import { judge } from '../src/investigate.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readNpy } from '../src/npy.js';
@@ -69,4 +70,11 @@ test('tells a river that washed the land away from one that cut a new bed', () =
   assert.equal(howItCame([pic('1990-01-01', old), pic('1991-01-01', draw([26, 36]))], change, 2).word, 'unclear');
   assert.equal(howItCame([pic('1990-01-01', draw([34, 56])), pic('1991-01-01', draw([26, 56]))], change, 2).word, 'washed away');
   assert.equal(howItCame([pic('1990-01-01', draw()), pic('1991-01-01', draw([26, 36]))], change, 2).word, 'unclear');
+});
+test('a history made of half answers gets no date, as with the dark roofs of a city', () => {
+  const at = (rows) => rows.map((water, i) => ({ date: `${1990 + i}-01-01`, water, nudged: [water, water, water, water], ground: new Uint8Array(121 * 121), side: 121, river: { distance: Infinity, at: null } }));
+  const city = judge(at([.6, 0, 1, .6, .4, 1, .6, .7, 1, 0, .6, 0, 0, 0, 0, 0, 0, 0]));
+  assert.ok(!city.changes.some(c => c.steady));
+  const river = judge(at([1, 1, .6, 1, 1, 1, 0, 0, 0, 0, .3, 0, 0, 0]));
+  assert.ok(river.changes.length === 1 && river.changes[0].steady);
 });

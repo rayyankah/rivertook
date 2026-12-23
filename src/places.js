@@ -16,7 +16,7 @@ export async function search(name) {
 const known = new Map();
 let last = 0;
 export async function countryAt(lat, lon) {
-  const k = `${lat.toFixed(1)},${lon.toFixed(1)}`;
+  const k = `${lat.toFixed(2)},${lon.toFixed(2)}`;
   if (known.has(k)) return known.get(k);
   const wait = 1100 - (Date.now() - last);
   if (wait > 0) await new Promise(r => setTimeout(r, wait));

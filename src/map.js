@@ -1,8 +1,11 @@
 // A small map: satellite tiles with place names on top, drag to move, wheel or buttons to zoom, tap to mark a field.
 // Satellite: Sentinel-2 cloudless 2023 by EOX (CC BY-NC-SA 4.0). Names: OpenStreetMap data, drawn by EOX.
 const T = 256, MAX = 16, LABELS_UP_TO = 14;
+const satellite = (z, x, y) => `https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2023_3857/default/g/${z}/${y}/${x}.jpg`;
+// The map server can take seconds for one tile, so a few coarse tiles, three zoom levels up, lie underneath and fill the gaps.
 const LAYERS = [
-  { el: '.tiles', url: (z, x, y) => `https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2023_3857/default/g/${z}/${y}/${x}.jpg`, upTo: MAX },
+  { el: '.under', url: satellite, upTo: MAX, up: 3 },
+  { el: '.tiles', url: satellite, upTo: MAX },
   { el: '.labels', url: (z, x, y) => `https://tiles.maps.eox.at/wmts/1.0.0/overlay_base_bright_3857/default/g/${z}/${y}/${x}.png`, upTo: LABELS_UP_TO }
 ];
 const toX = (lon, z) => (lon + 180) / 360 * 2 ** z * T;
@@ -14,26 +17,29 @@ export function makeMap(el, { lat, lon, zoom, onMark }) {
   const mark = el.querySelector('.mark'), layers = LAYERS.map(l => ({ ...l, box: el.querySelector(l.el) }));
   let z = zoom, x = toX(lon, z), y = toY(lat, z), at = null, size = 150;
   function draw() {
-    const w = el.clientWidth, h = el.clientHeight, left = x - w / 2, top = y - h / 2, n = 2 ** z;
+    const w = el.clientWidth, h = el.clientHeight, left = x - w / 2, top = y - h / 2;
     for (const layer of layers) {
-      const want = new Map();
-      if (z <= layer.upTo) for (let i = Math.floor(left / T); i * T < left + w; i++) for (let j = Math.max(0, Math.floor(top / T)); j * T < top + h && j < n; j++) want.set(`${z}/${((i % n) + n) % n}/${j}/${i}`, [i, j]);
+      const lz = Math.max(0, z - (layer.up || 0)), n = 2 ** lz, S = T * 2 ** (z - lz), want = new Map();
+      if (z <= layer.upTo) for (let i = Math.floor(left / S); i * S < left + w; i++) for (let j = Math.max(0, Math.floor(top / S)); j * S < top + h && j < n; j++) want.set(`${lz}/${((i % n) + n) % n}/${j}/${i}`, [i, j]);
       for (const img of [...layer.box.children]) if (!want.has(img.dataset.k)) img.remove();
       const have = new Map([...layer.box.children].map(i => [i.dataset.k, i]));
       for (const [k, [i, j]] of want) {
         let img = have.get(k);
         if (!img) {
           const [tz, tx, ty] = k.split('/').map(Number);
-          img = new Image(T, T); img.alt = ''; img.draggable = false; img.dataset.k = k; img.src = layer.url(tz, tx, ty);
-          img.onerror = () => { img.style.visibility = 'hidden'; };
+          img = new Image(S, S); let tries = 0; img.alt = ''; img.draggable = false; img.dataset.k = k; 
+          // Tiles that are only passed over while zooming are never asked for.
+          setTimeout(() => { if (img.isConnected) img.src = layer.url(tz, tx, ty); }, layer.up ? 0 : 150);
+          img.onload = () => { img.style.visibility = ''; };
+          img.onerror = () => { img.style.visibility = 'hidden'; if (tries++ < 4) setTimeout(() => { if (img.isConnected) img.src = `${layer.url(tz, tx, ty)}?again=${tries}`; }, 1500 * tries); };
           layer.box.append(img);
         }
-        img.style.transform = `translate(${Math.round(i * T - left)}px,${Math.round(j * T - top)}px)`;
+        img.style.transform = `translate(${Math.round(i * S - left)}px,${Math.round(j * S - top)}px)`;
       }
     }
     mark.hidden = !at;
     if (at) {
-      const m = 156543.03 * Math.cos(at.lat * Math.PI / 180) / n, s = Math.max(14, size / m);
+      const m = 156543.03 * Math.cos(at.lat * Math.PI / 180) / 2 ** z, s = Math.max(14, size / m);
       mark.style.width = mark.style.height = s + 'px';
       mark.style.transform = `translate(${toX(at.lon, z) - left - s / 2}px,${toY(at.lat, z) - top - s / 2}px)`;
     }

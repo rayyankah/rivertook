@@ -45,7 +45,7 @@
   </section>
 
   <section class="pick" aria-label="Map">
-    <div id="map" tabindex="0" role="application" aria-label="Map. Arrow keys move it, plus and minus zoom, and Enter marks the field in the middle."><div class="tiles"></div><div class="labels"></div><div class="mark" hidden></div><div class="cross"></div>
+    <div id="map" tabindex="0" role="application" aria-label="Map. Arrow keys move it, plus and minus zoom, and Enter marks the field in the middle."><p class="slow">Loading the map…</p><div class="under"></div><div class="tiles"></div><div class="labels"></div><div class="mark" hidden></div><div class="cross"></div>
       <div class="zoom"><button type="button" class="in" aria-label="Zoom in"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg></button><button type="button" class="out" aria-label="Zoom out"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12"/></svg></button></div>
       <p class="credit">Sentinel-2 cloudless 2023 by <a href="https://s2maps.eu">EOX</a> · Names &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a></p></div>
     <div class="controls">
@@ -87,8 +87,8 @@
       <p>These are fixed rules, not a chatbot, so the same field and pictures always give the same dates.</p></div>
     <div><h2>How often it is right</h2>
       <p><b>90.6%</b> of the land that two different satellites both call lost gets the same winter from each, and <b>96.3%</b> is within one winter. They agree on whether land was lost in 78.5% of cases.</p>
-      <p>We checked “washed away” and “new bed” by eye on <b>40 fields</b>. No confident answer was wrong, and on 18 of them it said that it cannot tell.</p>
-      <p>No court or land office has reviewed it. <a href="https://github.com/rayyankah/when-the-river-moved">The method and the results are on GitHub</a>.</p></div>
+      <p>For “washed away” and “new bed”, an AI assistant compared the answers with the pictures of <b>40 fields</b>, one by one. It gave a full answer for 15, and none of those was wrong. For the other 25 it said that it cannot tell how, or gave no date.</p>
+      <p>It cannot tell a river from a lake or the sea, and no court or land office has reviewed it. <a href="https://github.com/rayyankah/when-the-river-moved">The method and the results are on GitHub</a>.</p></div>
   </section>
 </main>
 <footer>

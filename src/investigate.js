@@ -1,7 +1,7 @@
 import { listPictures, readCrop, SIDE } from './archive.js';
 import { pickSeason, candidates } from './season.js';
 import { readGround, fieldState, nearestRiver } from './ground.js';
-import { findChanges } from './history.js';
+import { findChanges, CLEAR_LAND, CLEAR_WATER } from './history.js';
 import { howItCame } from './how.js';
 
 const ENOUGH = 0.7; // share of the field that must be visible
@@ -53,10 +53,19 @@ export function judge(pictures, half = 2) {
   // Move the field one pixel each way. A date that depends on the exact pixel is not a date we can give.
   const others = NUDGES.map((_, k) => findChanges(pictures.filter(p => p.nudged[k] != null).map(p => ({ date: p.date, water: p.nudged[k] }))));
   const year = d => +new Date(d) / 31557600000;
+  // How often the field is plainly land, or plainly water, during the stretch of years that picture t belongs to. In a
+  // city, dark roofs and shadows are often half like water, and a history made of half answers is not a history.
+  const share = t => {
+    const s = main.state[t]; let a = t, b = t, n = 0;
+    while (a > 0 && main.state[a - 1] === s) a--;
+    while (b < main.state.length - 1 && main.state[b + 1] === s) b++;
+    for (let k = a; k <= b; k++) n += s ? pictures[k].water > CLEAR_WATER : pictures[k].water < CLEAR_LAND;
+    return n / (b - a + 1);
+  };
   const changes = main.changes.map(c => {
     const agree = others.filter(o => o.changes.some(x => x.kind === c.kind && x.sure && c.sure && Math.abs(year(x.before) - year(c.before)) < 1.6)).length;
-    const steady = c.sure && agree >= 3;
-    return { ...c, agree, steady, how: c.kind === 'lost' && c.sure ? howItCame(pictures, c, half) : null };
+    const plain = Math.min(share(c.index - 1), share(c.index)), steady = c.sure && agree >= 3 && plain >= 0.5;
+    return { ...c, agree, plain, steady, how: c.kind === 'lost' && c.sure ? howItCame(pictures, c, half) : null };
   });
   const noisy = main.odd > Math.max(2, pictures.length * 0.1);
   return { state: main.state, changes, odd: main.odd, noisy };

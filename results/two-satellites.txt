@@ -1,0 +1,11 @@
+Landsat and Sentinel-2 compared with the date engine of this app (src/history.js), 24 December 2026.
+A reach of the Jamuna, about 14 by 15 km, winters 2017 to 2026, blocks of about one hectare.
+The same water test was used for both satellites, so this checks the dates, not the water test itself.
+
+All sure losses:
+  lost by Landsat 4636, by Sentinel-2 4590, by both 4064, by either 5162 (both say lost: 78.7%)
+  same winter 90.4%, within one winter 96.1%, Sentinel-2 year inside the two Landsat dates 92.5%
+
+Leaving out blocks the app would call noisy:
+  lost by Landsat 4622, by Sentinel-2 4552, by both 4035, by either 5139 (both say lost: 78.5%)
+  same winter 90.6%, within one winter 96.3%, Sentinel-2 year inside the two Landsat dates 92.8%

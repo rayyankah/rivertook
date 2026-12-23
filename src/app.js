@@ -71,9 +71,10 @@ $('here').onclick = () => {
   }, () => say('Your device did not share the place. Search for a town, or drag the map.'), { enableHighAccuracy: true, timeout: 15000 });
 };
 function toMap(text) { tip(text); $('map').scrollIntoView({ behavior: calm.matches ? 'auto' : 'smooth', block: 'center' }); }
-let country = null;
+// `lostCountry` is true when the country could not be found, so that the page can ask for it.
+let country = null, lostCountry = false;
 async function lookUpCountry(lat, lon) {
-  const me = ++asked, c = await countryAt(lat, lon);
+  country = null; $('country').hidden = true; const me = ++asked, c = await countryAt(lat, lon);
   if (me === asked && c) showCountry(c);
 }
 function showCountry(c) {
@@ -231,7 +232,7 @@ function update() {
 }
 const by = c => c.before.slice(0, 4);
 function parts() { const c = result.changes, i = c.findLastIndex(x => x.kind === 'lost'); return { lost: c[i], back: i < 0 ? undefined : c[i + 1] }; }
-const NOT = { noisy: 'This spot switches between land and water too often, so there is no date for it.', unsteady: 'The river changed this spot, but the pictures cannot fix the date.' };
+const NOT = { noisy: 'This spot switches between land and water too often, so there is no date for it.', unsteady: 'Something changed at this spot, but the pictures cannot fix the date.' };
 function short() {
   const c = result.changes, last = pictures.findLast(p => !p.hidden);
   if (!last) return 'Cloud hides this spot.';
@@ -260,10 +261,12 @@ function checks(r, n) {
   const ul = el('ul', '', 'checks'), changes = r.changes || [];
   const add = (ok, text) => { const li = el('li', '', ok ? 'ok' : 'bad'); li.append(icon(ok ? 'ok' : 'bad'), text); ul.append(li); };
   add(true, `Every picture is from ${MONTHS[r.season.first]} to ${MONTHS[(r.season.first + 2) % 12]}, so a flood at another time of year is not taken for lost land.`);
-  add(!r.odd, r.odd ? `${r.odd} of the ${n} pictures do not fit this history.` : `All ${n} pictures fit this history.`);
+  add(!r.odd, r.odd ? `${r.odd} of the ${n} pictures ${r.odd === 1 ? 'does' : 'do'} not fit this history.` : `All ${n} pictures fit this history.`);
   if (changes.length) {
     const agree = Math.min(...changes.map(c => c.agree)), sure = changes.every(c => c.sure);
     add(sure, sure ? 'Each change is seen clearly in at least two pictures.' : 'A change rests on a single picture.');
+    const plain = Math.min(...changes.map(c => c.plain));
+    if (plain < .5) add(false, 'For many years the square is half land and half water, as on dark city roofs or on the edge of a river.');
     add(agree >= 3, `Moving the square 30 m each way gives the same dates ${agree} of 4 times.`);
     const lost = changes.findLast(c => c.kind === 'lost');
     if (lost?.how) add(lost.how.joined !== false, lost.how.joined === false ? 'The water on the field does not join a river in the picture.' : 'The water that covered the field joins the river.');
@@ -278,11 +281,12 @@ function answer() {
   head.append(el('b', 'When the River Moved: what the satellites saw at one place'), el('span', `Place ${at.lat}, ${at.lon}, a square of ${metres(base.half)} m. Printed on ${nice(`${today.getFullYear()}-${today.getMonth() + 1}-${today.getDate()}`)}${base.saved ? ` from pictures saved on ${nice(base.saved)}` : ''}. Anyone can repeat this reading at the same place.`));
   box.append(head);
   const cols = el('div', '', 'cols'), cannot = why => box.append(el('h2', 'We cannot give dates for this spot.'), el('p', why, 'lede'));
+  const unknown = lostCountry && rules === 'none';
   const { lost, back } = parts(), steady = changes.length && !r.noisy && changes.every(c => c.steady);
   if (!seen.length) cannot('Cloud hides it in every picture.');
   else if (r.noisy) cannot('It switches between land and water too often in the pictures. It may lie on the edge of the river, or be flooded farmland. Try a spot further from the bank.');
   else if (!changes.length) box.append(el('h2', short()), el('p', `We read ${seen.length} pictures from ${seen[0].date.slice(0, 4)} to ${seen.at(-1).date.slice(0, 4)}. Drag the square towards the river to find land that it did take.`, 'lede'));
-  else if (!steady) cannot('The river did change this spot, but the date depends on the exact place of the square or rests on a single picture. We will not guess.');
+  else if (!steady) cannot('Something did change at this spot, but the date depends on the exact place of the square, or the pictures are not plain enough. We will not guess.');
   else if (!lost) box.append(el('h2', `This spot came out of the river between ${nice(changes[0].after)} and ${nice(changes[0].before)}.`), el('p', 'The pictures do not go back far enough to show when it was lost.', 'lede'));
   else {
     const h = lost.how, river = h.joined !== false;
@@ -301,9 +305,9 @@ function answer() {
     // The rule can be changed here, to see what the same river would mean somewhere else.
     const title = el('h3'), pick = el('select'); pick.ariaLabel = 'Country'; pick.id = 'rules';
     for (const [k, p] of Object.entries(PLACES)) pick.add(new Option(p.name, k, false, k === rules));
-    pick.onchange = () => { rules = pick.value; answer(); link(); $('rules').focus(); };
+    pick.onchange = () => { rules = pick.value; lostCountry = false; answer(); link(); $('rules').focus(); };
     title.append('What the law asks in ', pick, el('span', place.name, 'only-print')); law.append(title); const ul = el('ul', '', 'law'); law.append(ul);
-    for (const [k, t] of place.read({ lost, back })) { const li = el('li', '', k); li.append(el('b', { rule: 'Rule', here: 'Here', yes: 'Fits', no: 'Against', unsure: 'Unclear', note: 'Note' }[k]), t); ul.append(li); }
+    for (const [k, t] of unknown ? [['note', 'We could not find out which country this is in. Choose it above to see its rule. The dates stand on their own.']] : place.read({ lost, back })) { const li = el('li', '', k); li.append(el('b', { rule: 'Rule', here: 'Here', yes: 'Fits', no: 'Against', unsure: 'Unclear', note: 'Note' }[k]), t); ul.append(li); }
     if (place.sources.length) { const p = el('p', 'Sources: ', 'small'); place.sources.forEach(([n, u], k) => { const a = el('a', n); a.href = u; a.target = '_blank'; a.rel = 'noopener'; p.append(k ? '; ' : '', a); }); law.append(p); }
   }
   const sure = el('section');
@@ -371,7 +375,7 @@ function toFilm() {
 
 async function openExample(ex, scroll) {
   const me = ++run; asked++;
-  $('lat').value = ex.lat; $('lon').value = ex.lon; $('half').value = '2'; rules = ex.place; country = null; $('country').hidden = true;
+  $('lat').value = ex.lat; $('lon').value = ex.lon; $('half').value = '2'; rules = ex.place; country = null; lostCountry = false; $('country').hidden = true;
   mark(true, 13); markCard(ex.key);
   begin('Opening the saved pictures…', false); if (scroll) toFilm();
   try {
@@ -392,9 +396,10 @@ $('form').onsubmit = async e => {
   e.preventDefault();
   const p = typed();
   if (!valid(p)) { tip('Please tap the map to mark a field first.', true); return; }
-  const me = ++run, half = +$('half').value, old = base?.saved ? rules : null; let plan = [], found = [];
+  const me = ++run, half = +$('half').value, old = base?.saved && base.lat === p.lat && base.lon === p.lon ? rules : null; let plan = [], found = [];
   mark(true); markCard(null); begin('Looking for clear pictures…', true); toFilm();
-  const where = country ? Promise.resolve(country) : old ? null : countryAt(p.lat, p.lon);
+  // The rules follow the place that is read now, never the example or the field before it.
+  const where = old ? null : countryAt(p.lat, p.lon);
   const cells = () => { const have = new Map(found.map(f => [f.year, look(f)])); $('strip').replaceChildren(...plan.map(y => el('i', '', have.get(y) ?? 'empty'))); };
   try {
     const r = await investigate({
@@ -408,7 +413,7 @@ $('form').onsubmit = async e => {
       }
     });
     const c = where && await where;
-    if (me === run) { if (old) rules = old; else { rules = ruleFor(c?.code); if (c) showCountry(c); } finish(r, { lat: p.lat, lon: p.lon, half }); }
+    if (me === run) { lostCountry = !old && !c; if (old) rules = old; else { rules = ruleFor(c?.code); if (c) showCountry(c); } finish(r, { lat: p.lat, lon: p.lon, half }); }
   } catch (err) { if (me === run) fail(`The satellite archive did not answer (${err.message}). Please try again in a minute, or open one of the examples above.`); }
   finally { if (me === run) { go.disabled = false; go.textContent = 'Look back in time'; } }
 };
@@ -420,7 +425,7 @@ function open() {
   const ex = EXAMPLES.find(x => Math.abs(x.lat - m[1]) < 1e-4 && Math.abs(x.lon - m[2]) < 1e-4);
   if (ex && (!m[3] || m[3] === '150')) return openExample(ex, false);
   $('lat').value = m[1]; $('lon').value = m[2]; $('half').value = String(((+m[3] || 150) / 30 - 1) / 2); mark(true, 13); country = null;
-  if (PLACES[m[4]]) base = { saved: true }, rules = m[4];
+  if (PLACES[m[4]] && m[4] !== 'none') base = { saved: true, lat: +m[1], lon: +m[2] }, rules = m[4];
   $('form').requestSubmit();
 }
 addEventListener('hashchange', open);

@@ -1,0 +1,18 @@
+Sixteen places where no river moved, read live with tools/check-dry.js on 24 December 2026. None got a date.
+
+1 Paris, a street 48.8566, 2.3522: no date, not sure enough
+2 Paris, beside the Seine 48.853, 2.3499: no change found
+3 New York, Manhattan 40.7549, -73.984: no change found
+4 London 51.5145, -0.09: no change found
+5 Tokyo 35.69, 139.692: no change found
+6 Dhaka 23.733, 90.417: no change found
+7 Hong Kong 22.2819, 114.158: no date, not sure enough
+8 Toronto 43.6487, -79.3817: no change found
+9 Vancouver, the port 49.287, -123.1115: no change found
+10 Chicago 41.879, -87.636: no change found
+11 Mumbai 18.932, 72.8347: no change found
+12 Amazon forest -5, -62: no change found
+13 Himalaya 28.2, 84.4: no change found
+14 Hawaii, lava 19.4, -155.27: no change found
+15 Mekong delta, rice 10.55, 105.45: no change found
+16 Lake Mead, a reservoir 36.3, -114.4: no date, not sure enough
