@@ -24,7 +24,7 @@ async function ask(url, options, tries = 3) {
 }
 
 // Keeps what was read in this browser, so the same field opens at once the next time. Old readings are dropped.
-const KEEP = 'river-pictures-1', MOST = 450;
+const KEEP = 'river-pictures-2', MOST = 450;
 async function kept(key, get, days) {
   if (typeof caches === 'undefined') return get();
   let box, hit;
@@ -63,11 +63,12 @@ async function askPart(lat, lon, when) {
     const r = await ask(SEARCH, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
     const j = await r.json();
     for (const f of j.features) {
+      // Tier 2 pictures may lie kilometres from where they belong. One of them put fields where the middle of Paris is.
+      if (f.properties['landsat:collection_category'] !== 'T1') continue;
       const p = f.properties, date = p.datetime.slice(0, 10);
       out.push({
         id: f.id, date, cloud: p['eo:cloud_cover'], platform: p.platform,
-        striped: p.platform === 'landsat-7' && date > L7_BROKE,
-        tier: p['landsat:collection_category'] || 'T1'
+        striped: p.platform === 'landsat-7' && date > L7_BROKE
       });
     }
     const next = j.links?.find(l => l.rel === 'next');

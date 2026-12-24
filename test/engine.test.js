@@ -1,4 +1,5 @@
 import { judge } from '../src/investigate.js';
+import { listPictures } from '../src/archive.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readNpy } from '../src/npy.js';
@@ -27,7 +28,7 @@ test('picks the months with the most clear years, and avoids winter far from the
   assert.ok([10, 11, 9].includes(pickSeason(p, 24).first)); assert.ok([5, 6, 4].includes(pickSeason(p, 47).first));
 });
 test('a striped picture is tried last', () => {
-  const [c] = candidates([{ date: '2012-01-05', cloud: 0, striped: true, tier: 'T1' }, { date: '2012-01-20', cloud: 15, striped: false, tier: 'T1' }], 0);
+  const [c] = candidates([{ date: '2012-01-05', cloud: 0, striped: true }, { date: '2012-01-20', cloud: 15, striped: false }], 0);
   assert.equal(c.list[0].cloud, 15);
 });
 test('tells land, water and hidden pixels apart', () => {
@@ -77,4 +78,9 @@ test('a history made of half answers gets no date, as with the dark roofs of a c
   assert.ok(!city.changes.some(c => c.steady));
   const river = judge(at([1, 1, .6, 1, 1, 1, 0, 0, 0, 0, .3, 0, 0, 0]));
   assert.ok(river.changes.length === 1 && river.changes[0].steady);
+});
+test('pictures that may lie in the wrong place are never used', async () => {
+  const one = (id, tier) => ({ id, properties: { datetime: '1985-10-26T10:00:00Z', 'eo:cloud_cover': 1, platform: 'landsat-5', 'landsat:collection_category': tier } }), real = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({ features: [one('good_T1', 'T1'), one('astray_T2', 'T2')], links: [] }));
+  try { assert.deepEqual((await listPictures(48.8566, 2.3522)).map(p => p.id), ['good_T1']); } finally { globalThis.fetch = real; }
 });

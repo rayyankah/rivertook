@@ -42,6 +42,6 @@ export function candidates(pictures, first) {
   }
   const middle = (first + 1) % 12;
   const off = p => { const d = Math.abs(+p.date.slice(5, 7) - 1 - middle); return Math.min(d, 12 - d); };
-  const cost = p => p.cloud + (p.striped ? 60 : 0) + (p.tier === 'T1' ? 0 : 10) + off(p) * 2;
+  const cost = p => p.cloud + (p.striped ? 60 : 0) + off(p) * 2;
   return [...by].sort((a, b) => a[0] - b[0]).map(([year, list]) => ({ year, list: list.sort((a, b) => cost(a) - cost(b)).slice(0, 4) }));
 }

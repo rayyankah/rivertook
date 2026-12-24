@@ -1,0 +1,20 @@
+A simple rule at the same sixteen places, read live with tools/check-simple.js on 24 December 2026.
+The simple rule says "taken" in the first year when most of the field reads as water, right after a year when most of it read as land.
+It gets the same pictures and the same water test as the page. It gave a false date at 7 of 16 places, and the page at none.
+
+1 Paris, a street: 39 clear years, simple rule "taken 1989-06-15", this page gives no date
+2 Paris, beside the Seine: 40 clear years, simple rule no date, this page gives no date
+3 New York, Manhattan: 43 clear years, simple rule "taken 1986-10-22", this page gives no date
+4 London: 37 clear years, simple rule no date, this page gives no date
+5 Tokyo: 36 clear years, simple rule no date, this page gives no date
+6 Dhaka: 40 clear years, simple rule "taken 2011-01-01", this page gives no date
+7 Hong Kong: 39 clear years, simple rule "taken 1988-12-10", this page gives no date
+8 Toronto: 43 clear years, simple rule no date, this page gives no date
+9 Vancouver, the port: 41 clear years, simple rule "taken 2015-07-07", this page gives no date
+10 Chicago: 43 clear years, simple rule "taken 1996-09-05", this page gives no date
+11 Mumbai: 36 clear years, simple rule no date, this page gives no date
+12 Amazon forest: 41 clear years, simple rule no date, this page gives no date
+13 Himalaya: 39 clear years, simple rule no date, this page gives no date
+14 Hawaii, lava: 28 clear years, simple rule no date, this page gives no date
+15 Mekong delta, rice: 31 clear years, simple rule no date, this page gives no date
+16 Lake Mead, a reservoir: 43 clear years, simple rule "taken 2023-09-24", this page gives no date

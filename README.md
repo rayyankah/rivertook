@@ -1,12 +1,14 @@
+![Rivertook, made for GenHacks](docs/images/banner.jpg)
+
 # Rivertook
 
 Mark a field beside any river. The page reads forty years of free satellite pictures and shows when the river took the field, when it gave it back, and whether it washed the bank away or cut a new bed. Then drag the square to any other spot, and the answer follows your finger.
 
 **Judges:** [five minutes with the page](docs/JUDGES.md).
 
-![The first screen: a real river in Peru, drawn from forty years of satellite pictures](docs/images/home.png)
+![The first screen: a real river in Peru, drawn from forty years of satellite pictures](docs/images/home.jpg)
 
-![The film: your guess, and the year the river really took the field](docs/images/page.png)
+![Forty years of one field: the river takes it by 2012 and gives it back by 2018](docs/images/film.gif)
 
 ## Why it matters
 
@@ -31,7 +33,7 @@ The rules for Brazil, Canada, India (the Bengal regulation of 1825) and the Phil
 You need Node 20.11 or newer. There is nothing to install and no key.
 
     npm start      # then open http://localhost:8123
-    npm test       # 38 tests, including about 8,000 random cases
+    npm test       # 39 tests, including about 8,000 random cases
     npm run field -- 24.1727 89.7928
 
 The four examples open at once from pictures saved in `examples/`. The answer is worked out again from those pictures by the same code, and "Read them again live" fetches them fresh from the archive. To save them again, run `npm start` and open http://localhost:8123/tools/examples.html. The river on the first screen comes from `examples/river.json`, which `node tools/river.js` reads from the archive.
@@ -39,7 +41,7 @@ The four examples open at once from pictures saved in `examples/`. The answer is
 ## How it works
 
 1. **Find the season.** Rivers are wider in flood, so it compares only the same three months of each year, chosen by which months give the most clear years.
-2. **Read each year.** Water reflects green light and absorbs short infrared. Cloud, shadow and snow are left out.
+2. **Read each year.** Water reflects green light and absorbs short infrared. Cloud, shadow and snow are left out. So are pictures that the archive marks as Tier 2, because they can lie far from where they belong.
 3. **Fit the history.** It finds the best-fitting order of land and water, with a price on every change, so one odd picture is not a flood of false dates.
 4. **Give two dates, not one.** The answer is the last clear picture before and the first clear picture after.
 5. **Find the water that took the field.** Only water joined to the field afterwards counts, so a pond or a side channel on the other side does not. If that water does not reach the edge of the picture, it is not called a river.
@@ -50,7 +52,7 @@ The four examples open at once from pictures saved in `examples/`. The answer is
 
 - **Dates:** on a 14 by 15 km reach of the Jamuna, the date engine was run on two different satellites, Landsat and Sentinel-2, for the winters 2017 to 2026, in blocks of about one hectare. For the land that both call lost, they gave the same winter for 90.6% of it and were within one winter for 96.3%. They agreed on *whether* land was lost in 78.5% of cases, which is one reason the page refuses so often.
 - **Dragging:** a dragged square gave the same answer as a fresh reading at 15 of 16 places. At the other, the year of return differed ([results](results/moved-square.txt)).
-- **Places where no river moved:** at 16 places (eleven city spots, a forest, a mountain valley, a lava field, rice fields and a reservoir) it gave no false date ([results](results/dry-places.txt)). An earlier version did, in Paris, and that is why the last rule in step 7 exists.
+- **Places where no river moved:** at 16 places (eleven city spots, a forest, a mountain valley, a lava field, rice fields and a reservoir) it gave no false date ([results](results/dry-places.txt)). An earlier version did, in Paris, and that is why the last rule in step 7 exists. A simple rule that takes the first wet year, with the same pictures, gave a false date at 7 of the 16 ([results](results/simple-rule.txt)).
 - **Washed away or new bed:** checked on the pictures of 40 fields on four rivers, one at a time, by an AI assistant. The page gave a full answer for 15, and none of those was wrong. For 15 it said that it cannot tell how the river came, and for 10 it gave no date. The details, and what the check does not show, are in [docs/checked-by-eye.md](docs/checked-by-eye.md).
 
 ## Limits
