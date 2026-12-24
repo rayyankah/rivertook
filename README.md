@@ -4,6 +4,8 @@
 
 Mark a field beside any river. The page reads forty years of free satellite pictures and shows when the river took the field, when it gave it back, and whether it washed the bank away or cut a new bed. Then drag the square to any other spot, and the answer follows your finger.
 
+**Live page:** [rayyankah.github.io/rivertook](https://rayyankah.github.io/rivertook/)
+
 **Judges:** [five minutes with the page](docs/JUDGES.md).
 
 ![The first screen: a real river in Peru, drawn from forty years of satellite pictures](docs/images/home.jpg)

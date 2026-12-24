@@ -1,6 +1,6 @@
 # Five minutes with Rivertook
 
-Open the page. No account, no key, nothing to install. The first screen and the four examples are saved in the page, so they work even if the satellite archive is down.
+Open [the page](https://rayyankah.github.io/rivertook/). No account, no key, nothing to install. The first screen and the four examples are saved in the page, so they work even if the satellite archive is down.
 
 1. **Look (10 seconds).** The river on the first screen is real: 12 km of the Ucayali in Peru, drawn from 39 satellite pictures between 1984 and 2026. The pale ground is where the river used to be.
 2. **Guess.** Press "Guess when a river took a field". You see one field in 1987. Pick the year in which the river will reach it, and then watch what really happened.
