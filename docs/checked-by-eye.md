@@ -32,7 +32,7 @@ With the final rule:
 - On these 40 fields the page made no wrong confident claim.
 - The fields were chosen because something happened there, so they are harder than a random field. How often a random field gets "cannot tell" is not known.
 - The rule was changed after looking at the first 28, so those are not a fair test of the final rule. The 12 random fields are fairer, and the final rule is right or silent on all 12, but 12 is a small number.
-- The pictures were judged by an AI assistant (Kiro), one field at a time. No surveyor or hydrologist has checked them.
+- The pictures were judged by an AI assistant, one field at a time. No surveyor or hydrologist has checked them.
 
 **Later the same day** the page became stricter: a field that is half land and half water for many years now gets no date. On the same 40 fields it gives 15 full answers (12 "washed away", 3 "new bed"), all of them among the ones judged right above. It says "cannot tell" on 15 and gives no date on 10. The table above is from before that change.
 

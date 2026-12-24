@@ -75,4 +75,4 @@ There is no server, account, cookie or tracking. See [docs/PRIVACY.md](docs/PRIV
 
 ## Credits
 
-Landsat pictures courtesy of the U.S. Geological Survey, read through Microsoft Planetary Computer. Map: Sentinel-2 cloudless 2023 by EOX IT Services (contains modified Copernicus Sentinel data, CC BY-NC-SA 4.0), with names from OpenStreetMap contributors. Place search by Open-Meteo, country lookup by OpenStreetMap Nominatim. Built with the help of the AI coding assistants Claude Code and Kiro. MIT licence.
+Landsat pictures courtesy of the U.S. Geological Survey, read through Microsoft Planetary Computer. Map: Sentinel-2 cloudless 2023 by EOX IT Services (contains modified Copernicus Sentinel data, CC BY-NC-SA 4.0), with names from OpenStreetMap contributors. Place search by Open-Meteo, country lookup by OpenStreetMap Nominatim. MIT licence.

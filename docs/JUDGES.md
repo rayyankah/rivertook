@@ -25,7 +25,7 @@ Everything in this repository, from 23 December 2026. There are no libraries and
 | `src/moving.js` | The moving river on the first screen |
 | `src/rules.js`, `src/letter.js` | Seven countries' rules with their sources, and the letter |
 
-AI coding assistants (Claude Code and Kiro) helped to write the code and to judge the pictures in the 40-field check. No AI is used when the page answers: the dates come from fixed rules.
+No AI is used when the page answers: the dates come from fixed rules. In the 40-field check, an AI assistant judged the pictures, not a surveyor.
 
 ## What it cannot do
 
