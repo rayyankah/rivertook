@@ -4,7 +4,9 @@ Mark a field beside any river. The page reads forty years of free satellite pict
 
 **Judges:** [five minutes with the page](docs/JUDGES.md).
 
-![The page: four example fields, and the film of the Jamuna field in the year the river took it](docs/images/page.png)
+![The first screen: a real river in Peru, drawn from forty years of satellite pictures](docs/images/home.png)
+
+![The film: your guess, and the year the river really took the field](docs/images/page.png)
 
 ## Why it matters
 
@@ -18,6 +20,7 @@ The rules for Brazil, Canada, India (the Bengal regulation of 1825) and the Phil
 
 ## What you can do with it
 
+- **Guess first.** See one field in its first picture, pick the year in which the river will take it, and watch what really happened.
 - **Drag the square.** One reading covers 3.6 km around the field, so every place in the picture already has its forty years.
 - **See the whole bank.** All the land the river took, and all it gave back, year by year in hectares.
 - **Try your own river.** Search for a town, use your phone's position, or tap the map. A fresh field took 10 to 40 seconds in our tests, and a first answer shows after a few.
@@ -28,10 +31,10 @@ The rules for Brazil, Canada, India (the Bengal regulation of 1825) and the Phil
 You need Node 20.11 or newer. There is nothing to install and no key.
 
     npm start      # then open http://localhost:8123
-    npm test       # 36 tests, including about 8,000 random cases
+    npm test       # 38 tests, including about 8,000 random cases
     npm run field -- 24.1727 89.7928
 
-The four examples at the top of the page open at once from pictures saved in `examples/`. The answer is worked out again from those pictures by the same code, and "Read them again live" fetches them fresh from the archive. To save them again, run `npm start` and open http://localhost:8123/tools/examples.html.
+The four examples open at once from pictures saved in `examples/`. The answer is worked out again from those pictures by the same code, and "Read them again live" fetches them fresh from the archive. To save them again, run `npm start` and open http://localhost:8123/tools/examples.html. The river on the first screen comes from `examples/river.json`, which `node tools/river.js` reads from the archive.
 
 ## How it works
 

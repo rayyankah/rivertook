@@ -11,6 +11,7 @@ import { search, countryAt, ruleFor } from './places.js';
 import { readSpot, placeOf, REACH } from './spot.js';
 import { wholeBank } from './bank.js';
 import { letter, asText, asTable, LANGUAGES } from './letter.js';
+import { movingRiver } from './moving.js';
 
 const $ = id => document.getElementById(id);
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
@@ -21,6 +22,42 @@ const MIDDLE = (SIDE - 1) / 2;
 // `spot` is where the square is, in pixels from the middle of that reading.
 let base = null, spot = { x: 0, y: 0 }, result = null, pictures = [], turns = new Map();
 let now = 0, view = 'photo', bank = null, rules = 'none', timer = null, run = 0, asked = 0;
+
+// ---------- The stops: home, field, film, answer, letter. Only one is on the screen, and Back works between them.
+let here = '';
+const visitor = Math.random(), state = stop => ({ stop, run, visitor });
+function visit(stop, push = true) {
+  const old = document.body.dataset.stop;
+  const move = () => {
+    document.body.dataset.stop = stop;
+    for (const s of document.querySelectorAll('[data-on]')) s.classList.toggle('on', s.dataset.on.split(' ').includes(stop));
+    for (const b of document.querySelectorAll('.top [data-stop]')) b.dataset.stop === stop ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current');
+    if (old !== stop) scrollTo(0, 0);
+    river?.run(stop === 'home' && !document.hidden); placeFarm();
+  };
+  if (old === stop) return move();
+  if (push) history.pushState(state(stop), '', stop === 'home' ? location.pathname + location.search : here || location.href);
+  if (stop !== 'film') stop_();
+  const focus = () => document.querySelector(`[data-on~="${stop}"].on [tabindex="-1"], [data-on~="${stop}"].on[tabindex="-1"]`)?.focus({ preventScroll: true });
+  move(); focus();
+}
+const openStops = () => { for (const [s, yes] of [['film', !!base || go.disabled], ['answer', !!base && !guess], ['letter', !!base && !guess && !$('take').hidden]]) document.querySelector(`nav [data-stop=${s}]`).disabled = !yes; };
+for (const b of document.querySelectorAll('.top [data-stop]')) b.onclick = () => visit(b.dataset.stop);
+// The moving river on the first screen, with one field that it takes on the way.
+let river = null; const FARM = { x: 102, y: 166 };
+function placeFarm() {
+  if (!river || document.body.dataset.stop !== 'home') return;
+  const r = $('river').getBoundingClientRect(), s = Math.max(r.width / river.width, r.height / river.height);
+  $('farm').style.transform = `translate(${$('river').offsetLeft + FARM.x * s}px,${$('river').offsetTop + r.height / 2 + (FARM.y - river.height / 2) * s}px)`;
+}
+function farmNow(k) { const wet = river.share(k, FARM.x, FARM.y) > .5; $('farm').classList.toggle('wet', wet); $('farm').firstChild.textContent = wet ? 'This spot is under water' : 'This spot is land'; }
+movingRiver($('river'), { calm: calm.matches, onYear: (y, k) => { $('river-year').firstChild.textContent = y.date.slice(0, 4); if (river) farmNow(k); } })
+  .then(r => { river = r; $('river').classList.add('ready'); $('farm').hidden = false; farmNow(calm.matches ? r.years - 1 : 0); r.run(document.body.dataset.stop === 'home' && !document.hidden); placeFarm(); }, () => { $('river-year').hidden = true; });
+new ResizeObserver(placeFarm).observe($('home'));
+document.addEventListener('visibilitychange', () => river?.run(document.body.dataset.stop === 'home' && !document.hidden));
+$('start').onclick = () => openExample(EXAMPLES[0], true);
+$('mine').onclick = () => visit('field');
+$('more').onclick = () => visit('answer');
 
 // ---------- Marking a field on the map
 const map = makeMap($('map'), { lat: EXAMPLES[0].lat, lon: EXAMPLES[0].lon, zoom: 12, onMark: p => { setField(p.lat, p.lon); mark(); lookUpCountry(p.lat, p.lon); } });
@@ -37,7 +74,7 @@ for (const ex of EXAMPLES) {
   const b = el('button', '', 'card'); b.type = 'button'; b.dataset.key = ex.key;
   const img = el('img'); img.src = `examples/${ex.key}.jpg`; img.alt = ''; img.width = 363; img.height = 121;
   b.append(img, el('b', ex.name), el('span', ex.line));
-  b.onclick = () => openExample(ex, true);
+  b.onclick = () => openExample(ex);
   $('cards').append(b);
 }
 function markCard(key) {
@@ -125,48 +162,98 @@ const nice = d => { const [y, m, n] = d.split('-').map(Number); return `${n}\u00
 const about = ha => ha < 10 ? ha.toFixed(0) : String(Math.round(ha / 10) * 10);
 
 // ---------- The film
-function show(i) {
+// From one year to the next the pictures melt into each other, so that the eye can follow the river.
+const next_ = Object.assign(document.createElement('canvas'), { width: 968, height: 968 }), last_ = Object.assign(document.createElement('canvas'), { width: 968, height: 968 });
+let melt = 0;
+function melting(soft) {
+  cancelAnimationFrame(melt); const c = $('screen').getContext('2d');
+  if (!soft || calm.matches) { c.drawImage(next_, 0, 0); return; }
+  last_.getContext('2d').drawImage($('screen'), 0, 0); const from = performance.now();
+  const step = t => { const a = Math.min(1, Math.max(0, (t - from) / 260)); c.globalAlpha = 1; c.drawImage(last_, 0, 0); c.globalAlpha = a; c.drawImage(next_, 0, 0); c.globalAlpha = 1; if (a < 1) melt = requestAnimationFrame(step); };
+  melt = requestAnimationFrame(step);
+}
+function show(i, soft) {
   const p = pictures[i]; if (!p) return;
   now = i; $('hint').hidden = true;
-  paint($('screen'), p, { square: !base, over: base && view !== 'photo' ? i : null });
+  paint(next_, p, { square: !base, over: base && view !== 'photo' ? i : null }); melting(soft);
   $('year').textContent = p.date.slice(0, 4);
   $('saw').textContent = base && view === 'bank' ? `${about(bank.under(i))} hectares taken, ${about(bank.back(i))} given back` : `${turns.get(i)?.caption || WORDS[look(p)]}, ${nice(p.date)}`;
   $('saw').classList.toggle('turn', view !== 'bank' && turns.has(i));
   $('screen').ariaLabel = `Satellite picture of the field. ${$('saw').textContent}.`;
   $('scrub').value = i; $('scrub').ariaValueText = `${p.date.slice(0, 4)}. ${$('saw').textContent}`;
-  [...$('strip').children].forEach((b, k) => b.classList.toggle('now', k === i));
+  [...$('strip').children].forEach((b, k) => { b.classList.toggle('now', k === i); b.classList.toggle('covered', !!guess && k > (guess.playing ? i : 0)); });
+  if (guess?.playing && turns.get(i)?.word !== 'back' && turns.has(i)) told();
 }
 function strip() {
   $('strip').replaceChildren(...pictures.map(p => el('i', '', look(p))));
   $('scrub').max = Math.max(0, pictures.length - 1); $('scrub').disabled = !pictures.length;
 }
 function key() {
-  const box = $('key'), v = VIEWS[base ? view : 'photo']; box.replaceChildren();
+  const box = $('key'); box.hidden = !!guess; const v = VIEWS[base ? view : 'photo']; box.replaceChildren();
   const list = v.key.length ? v.key : [['land', 'land'], ['water', 'water'], ['mixed', 'partly water']];
   for (const [c, t] of list) { const s = el('span'); s.append(el('i', '', c), t); box.append(s); }
 }
 function stop() { clearTimeout(timer); timer = null; }
+const stop_ = () => { stop(); if (guess?.playing) reveal(); };
 function play() {
   stop(); let i = 0;
   const next = () => {
-    show(i); if (i >= pictures.length - 1) return;
-    const rest = view !== 'bank' && turns.has(i); i++; timer = setTimeout(next, rest ? 1300 : 280);
+    show(i, i > 0); if (i >= pictures.length - 1) { if (guess?.playing) reveal(); return; }
+    const rest = view !== 'bank' && turns.has(i); i++; timer = setTimeout(next, rest ? 1500 : 300);
   };
   next();
 }
 $('play').onclick = play;
+
+// ---------- The guess: the visitor says when the river came, and then the pictures do.
+let guess = null, rounds = 0;
+const yearOf = i => +pictures[i].date.slice(0, 4);
+function startGuess() {
+  const { lost } = parts(); if (!lost) { guess = null; return false; }
+  guess = { at: null, playing: false }; $('spot').disabled = true; $('nudge').hidden = true;
+  $('verdict').textContent = 'When will the river take the ground inside the yellow square?';
+  $('aside').textContent = `This is ${yearOf(0)}. Pick a year on the line below.`;
+  $('check').hidden = $('skip').hidden = false; $('check').disabled = true; $('check').textContent = 'Pick a year first';
+  $('more').hidden = $('play').hidden = $('next').hidden = document.querySelector('.views').hidden = true;
+  stop(); show(0); key(); ticks(); openStops(); return true;
+}
+function pick(i) {
+  guess.at = i; $('check').disabled = false; $('check').textContent = `Check ${yearOf(i)}`; $('scrub').value = i; $('scrub').ariaValueText = `Your guess: ${yearOf(i)}`;
+  [...$('strip').children].forEach((b, k) => b.classList.toggle('guess', k === i)); ticks();
+}
+$('check').onclick = () => {
+  guess.playing = true; $('check').hidden = true; $('skip').textContent = 'Skip the film'; $('verdict').textContent = `You said ${yearOf(guess.at)}.`; $('aside').textContent = 'Watch the river.';
+  if (calm.matches) reveal(); else play();
+};
+$('skip').onclick = () => { stop(); reveal(); };
+// What the pictures say about the guess.
+function told() {
+  if (guess.told || guess.at == null) return; guess.told = true;
+  const { lost } = parts(), a = +lost.after.slice(0, 4), b = +lost.before.slice(0, 4), g = yearOf(guess.at), off = g < a ? a - g : g > b ? g - b : 0, when = a === b ? `in ${a}` : `between ${a} and ${b}`;
+  $('verdict').textContent = off ? `You said ${g}. The river came ${when}, ${off} year${off > 1 ? 's' : ''} ${g < a ? 'later' : 'earlier'}.` : `You said ${g}, and you are right. The river came ${when}.`;
+  $('aside').textContent = 'In one court case, the two sides were 40 years apart on the date that land came back.';
+}
+function reveal() {
+  const at = guess.at; if (at != null) told(); else { $('verdict').textContent = short(); $('aside').textContent = ''; }
+  guess = null; rounds++; $('skip').textContent = 'Just show me';
+  $('check').hidden = $('skip').hidden = true; $('more').hidden = $('play').hidden = $('next').hidden = document.querySelector('.views').hidden = false; $('spot').disabled = false; $('nudge').hidden = false;
+  const k = EXAMPLES.findIndex(x => x.key === base.key); $('next').textContent = rounds < EXAMPLES.length ? 'Guess the next field' : 'Now try your own field';
+  $('next').onclick = () => rounds < EXAMPLES.length ? openExample(EXAMPLES[(k + 1) % EXAMPLES.length], true) : visit('field');
+  strip(); key(); ticks(); openStops(); show([...turns.keys()][0] ?? now);
+  if (at != null) $('strip').children[at]?.classList.add('guess');
+}
 for (const b of document.querySelectorAll('.views button')) b.onclick = () => {
   view = b.dataset.view; for (const o of document.querySelectorAll('.views button')) o.ariaPressed = String(o === b);
   $('stage').dataset.view = view; key(); if (view === 'bank' && !calm.matches) play(); else show(now);
 };
 // Drag along the years with a finger or the mouse, or use the arrow keys.
 const yearUnder = e => { const r = $('strip').getBoundingClientRect(); return Math.min(pictures.length - 1, Math.max(0, Math.floor((e.clientX - r.left) / r.width * pictures.length))); };
-$('years').onpointerdown = e => { if (!pictures.length || $('scrub').disabled) return; stop(); $('years').setPointerCapture(e.pointerId); show(yearUnder(e)); };
-$('years').onpointermove = e => { if ($('years').hasPointerCapture(e.pointerId)) show(yearUnder(e)); };
-$('scrub').oninput = () => { stop(); show(+$('scrub').value); };
+$('years').onpointerdown = e => { if (!pictures.length || $('scrub').disabled) return; $('years').setPointerCapture(e.pointerId); if (guess && !guess.playing) return pick(yearUnder(e)); stop_(); show(yearUnder(e)); };
+$('years').onpointermove = e => { if (!$('years').hasPointerCapture(e.pointerId)) return; if (guess) { if (!guess.playing) pick(yearUnder(e)); } else show(yearUnder(e)); };
+$('scrub').oninput = () => { if (guess && !guess.playing) return pick(+$('scrub').value); stop_(); show(+$('scrub').value); };
 // The years under the strip: the two changes first, then the first and last year where there is room.
 function ticks() {
-  const box = $('ticks'), n = pictures.length; box.replaceChildren(); if (!n) return;
+  const box = $('ticks'), n = pictures.length; box.replaceChildren(); if (!n || !box.clientWidth) return;
   const width = box.clientWidth, taken = [];
   const put = (i, text, cls, keep) => {
     const t = el('span', text, cls); box.append(t);
@@ -174,7 +261,8 @@ function ticks() {
     for (const [a, b] of taken) if (left < b + 10 && left + w > a - 10) { if (!keep || b + 10 + w > width) { if (!keep) return t.remove(); left = a - 10 - w; } else left = b + 10; }
     t.style.left = `${left}px`; taken.push([left, left + w]);
   };
-  for (const [i, t] of turns) put(i, `${pictures[i].date.slice(0, 4)} ${t.word}`, 'turn', true);
+  if (guess) { if (guess.at != null) put(guess.at, `You say ${yearOf(guess.at)}`, 'turn', true); }
+  else for (const [i, t] of turns) put(i, `${pictures[i].date.slice(0, 4)} ${t.word}`, 'turn', true);
   put(0, pictures[0].date.slice(0, 4)); put(n - 1, pictures[n - 1].date.slice(0, 4));
 }
 function bar(share) { const b = document.querySelector('.bar'); b.hidden = share == null; if (share != null) b.firstChild.style.transform = `scaleX(${Math.min(1, share)})`; }
@@ -188,7 +276,7 @@ function placeSpot() {
   b.style.transform = `translate(${r.width / 2 + spot.x * s - size / 2}px,${r.height / 2 + spot.y * s - size / 2}px)`;
 }
 function moveTo(x, y, done) {
-  if (!base) return;
+  if (!base || guess) return;
   const { r, s } = scale(), reach = v => Math.min(REACH, Math.floor(v / 2 / s) - base.half - 1), rx = reach(r.width), ry = reach(r.height);
   x = Math.max(-rx, Math.min(rx, Math.round(x))); y = Math.max(-ry, Math.min(ry, Math.round(y)));
   const moved = x !== spot.x || y !== spot.y;
@@ -196,7 +284,7 @@ function moveTo(x, y, done) {
   if (done) settle();
 }
 let grab = null;
-$('spot').onpointerdown = e => { grab = { x: e.clientX, y: e.clientY, from: { ...spot } }; $('spot').setPointerCapture(e.pointerId); };
+$('spot').onpointerdown = e => { if (guess) return; grab = { x: e.clientX, y: e.clientY, from: { ...spot } }; $('spot').setPointerCapture(e.pointerId); };
 $('spot').onpointermove = e => { if (!grab) return; const { s } = scale(); moveTo(grab.from.x + (e.clientX - grab.x) / s, grab.from.y + (e.clientY - grab.y) / s); };
 $('spot').onpointerup = $('spot').onpointercancel = () => { if (grab) { const far = grab.from.x !== spot.x || grab.from.y !== spot.y; grab = null; if (far) { settle(); toTurn(); } } };
 $('screen').onclick = e => { const { r, s } = scale(); moveTo((e.clientX - r.left - r.width / 2) / s, (e.clientY - r.top - r.height / 2) / s, true); toTurn(); };
@@ -207,16 +295,17 @@ $('spot').onkeydown = e => {
   const m = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!m) return;
   e.preventDefault(); moveTo(spot.x + m[0], spot.y + m[1]); clearTimeout(wait); wait = setTimeout(settle, 400);
 };
-new ResizeObserver(placeSpot).observe($('stage'));
+new ResizeObserver(() => { placeSpot(); ticks(); }).observe($('stage'));
 const spotPlace = () => { const p = placeOf(base, spot.x, spot.y); return { lat: +p.lat.toFixed(5), lon: +p.lon.toFixed(5) }; };
 // After the square has come to rest: the full answer, the map, the letter and the link follow it.
 function settle() {
   const p = spotPlace(); if (spot.x || spot.y) markCard(null); else markCard(base.key);
+  $('place').textContent = spot.x || spot.y || !base.name ? `Field at ${p.lat.toFixed(4)}, ${p.lon.toFixed(4)}` : base.name;
   $('lat').value = p.lat; $('lon').value = p.lon; map.set(p, metres(base.half));
   tip(spot.x || spot.y ? 'The square on the picture moved, so the map follows it.' : `${base.name || 'Your field'}: the yellow square is the field.`);
-  answer(); write(); link();
+  answer(); write(); link(); openStops();
 }
-const link = () => history.replaceState(null, '', `#${spotPlace().lat},${spotPlace().lon},${metres(base.half)},${rules}`);
+const link = () => { here = `#${spotPlace().lat},${spotPlace().lon},${metres(base.half)},${rules}`; if (document.body.dataset.stop !== 'home') history.replaceState(state(document.body.dataset.stop), '', here); };
 
 // ---------- The answer, worked out again for every place of the square
 function update() {
@@ -285,7 +374,7 @@ function answer() {
   const { lost, back } = parts(), steady = changes.length && !r.noisy && changes.every(c => c.steady);
   if (!seen.length) cannot('Cloud hides it in every picture.');
   else if (r.noisy) cannot('It switches between land and water too often in the pictures. It may lie on the edge of the river, or be flooded farmland. Try a spot further from the bank.');
-  else if (!changes.length) box.append(el('h2', short()), el('p', `We read ${seen.length} pictures from ${seen[0].date.slice(0, 4)} to ${seen.at(-1).date.slice(0, 4)}. Drag the square towards the river to find land that it did take.`, 'lede'));
+  else if (!changes.length) box.append(el('h2', short()), el('p', `We read ${seen.length} pictures from ${seen[0].date.slice(0, 4)} to ${seen.at(-1).date.slice(0, 4)}. Go back to the film and drag the square towards the river to find land that it did take.`, 'lede'));
   else if (!steady) cannot('Something did change at this spot, but the date depends on the exact place of the square, or the pictures are not plain enough. We will not guess.');
   else if (!lost) box.append(el('h2', `This spot came out of the river between ${nice(changes[0].after)} and ${nice(changes[0].before)}.`), el('p', 'The pictures do not go back far enough to show when it was lost.', 'lede'));
   else {
@@ -318,8 +407,9 @@ function answer() {
   }
   if (sure.children.length) cols.append(sure);
   if (cols.children.length) box.append(cols);
-  const foot = el('div', '', 'foot'), b = el('button', 'Print this page', 'print'); b.type = 'button'; b.onclick = () => print();
-  foot.append(el('p', 'This is not proof of who owns the land. It shows what the satellites saw at the place you marked.', 'warn'), b); box.append(foot);
+  const foot = el('div', '', 'foot'), b = el('button', 'Print this page'), w = el('button', 'Write the letter', 'strong'), both = el('div', '', 'buttons'); b.type = w.type = 'button'; b.onclick = () => print(); w.onclick = () => visit('letter');
+  if (steady && lost) both.append(w); both.append(b);
+  foot.append(el('p', 'This is not proof of who owns the land. It shows what the satellites saw at the place you marked.', 'warn'), both); box.append(foot);
   $('answer').replaceChildren(box);
   $('take').hidden = !(steady && lost);
 }
@@ -353,35 +443,30 @@ addEventListener('afterprint', () => document.body.classList.remove('with-letter
 
 // ---------- Opening a field: a saved example, or a live reading
 function begin(text, live) {
-  stop(); base = null; bank = null; result = null; pictures = []; turns = new Map(); spot = { x: 0, y: 0 };
+  stop(); guess = null; base = null; bank = null; cancelAnimationFrame(melt); $('place').textContent = $('aside').textContent = ''; $('check').hidden = $('skip').hidden = $('next').hidden = true; $('spot').disabled = false; result = null; pictures = []; turns = new Map(); spot = { x: 0, y: 0 };
   for (const id of ['ticks', 'answer', 'strip']) $(id).replaceChildren();
   $('verdict').textContent = $('year').textContent = $('saw').textContent = ''; $('more').hidden = $('play').hidden = $('spot').hidden = $('take').hidden = document.querySelector('.views').hidden = true; $('scrub').disabled = true;
   const c = $('screen'); c.getContext('2d').clearRect(0, 0, c.width, c.height); key();
-  $('hint').hidden = false; $('hint').textContent = text; go.disabled = live; go.textContent = live ? 'Reading the archive…' : 'Look back in time'; bar(live ? 0 : null);
+  $('hint').hidden = false; $('hint').textContent = text; go.disabled = live; go.textContent = live ? 'Reading the archive…' : 'Look back in time'; bar(live ? 0 : null); openStops();
 }
 function finish(r, about) {
   bar(null);
   if (!r.ok || !r.pictures.length) { fail(r.reason || 'No clear pictures of this place were found.'); return; }
   base = { ...about, r, pictures: r.pictures }; $('verdict').textContent = '';
   update(); placeSpot(); key(); $('spot').hidden = $('play').hidden = $('more').hidden = document.querySelector('.views').hidden = false; settle();
+  if (about.guess && startGuess()) return;
   if (calm.matches) show([...turns.keys()][0] ?? pictures.length - 1); else play();
 }
-function fail(text) { bar(null); $('verdict').textContent = ''; $('hint').hidden = false; $('hint').textContent = text; }
-// Brings the film into view when it is not there already.
-function toFilm() {
-  const r = $('film').getBoundingClientRect();
-  if (r.top < 0 || r.top + 240 > innerHeight) $('film').scrollIntoView({ behavior: calm.matches ? 'auto' : 'smooth', block: 'start' });
-}
-
-async function openExample(ex, scroll) {
+function fail(text) { bar(null); openStops(); $('verdict').textContent = ''; $('hint').hidden = false; $('hint').textContent = text; }
+async function openExample(ex, guessing) {
   const me = ++run; asked++;
   $('lat').value = ex.lat; $('lon').value = ex.lon; $('half').value = '2'; rules = ex.place; country = null; lostCountry = false; $('country').hidden = true;
   mark(true, 13); markCard(ex.key);
-  begin('Opening the saved pictures…', false); if (scroll) toFilm();
+  begin('Opening the saved pictures…', false); $('place').textContent = ex.name; visit('film');
   try {
     const answer = await fetch(`examples/${ex.key}.json`); if (!answer.ok) throw new Error(`the page answered ${answer.status}`);
     const saved = await answer.json(), r = await fromSaved(saved, 2, async src => { const i = new Image(); i.src = src; await i.decode(); return i; });
-    if (me === run) finish(r, { lat: ex.lat, lon: ex.lon, half: 2, saved: saved.saved, key: ex.key, name: ex.name });
+    if (me === run) finish(r, { lat: ex.lat, lon: ex.lon, half: 2, saved: saved.saved, key: ex.key, name: ex.name, guess: guessing });
   } catch (err) { if (me === run) fail(`The saved example could not be opened (${err.message}). Please reload the page.`); }
 }
 
@@ -395,9 +480,9 @@ function soFar(found, total) {
 $('form').onsubmit = async e => {
   e.preventDefault();
   const p = typed();
-  if (!valid(p)) { tip('Please tap the map to mark a field first.', true); return; }
+  if (!valid(p)) { tip('Please tap the map to mark a field first.', true); visit('field'); return; }
   const me = ++run, half = +$('half').value, old = base?.saved && base.lat === p.lat && base.lon === p.lon ? rules : null; let plan = [], found = [];
-  mark(true); markCard(null); begin('Looking for clear pictures…', true); toFilm();
+  mark(true); markCard(null); begin('Looking for clear pictures…', true); $('place').textContent = `Field at ${p.lat.toFixed(4)}, ${p.lon.toFixed(4)}`; visit('film');
   // The rules follow the place that is read now, never the example or the field before it.
   const where = old ? null : countryAt(p.lat, p.lon);
   const cells = () => { const have = new Map(found.map(f => [f.year, look(f)])); $('strip').replaceChildren(...plan.map(y => el('i', '', have.get(y) ?? 'empty'))); };
@@ -415,18 +500,27 @@ $('form').onsubmit = async e => {
     const c = where && await where;
     if (me === run) { lostCountry = !old && !c; if (old) rules = old; else { rules = ruleFor(c?.code); if (c) showCountry(c); } finish(r, { lat: p.lat, lon: p.lon, half }); }
   } catch (err) { if (me === run) fail(`The satellite archive did not answer (${err.message}). Please try again in a minute, or open one of the examples above.`); }
-  finally { if (me === run) { go.disabled = false; go.textContent = 'Look back in time'; } }
+  finally { if (me === run) { go.disabled = false; go.textContent = 'Look back in time'; openStops(); } }
 };
 
-// A link such as #24.17270,89.79280,150,bd opens that field again.
+// A link such as #24.17270,89.79280,150,bd opens that field again. Without one, the page starts at the moving river.
 function open() {
-  const m = /^#(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)(?:,(90|150|210))?(?:,([a-z]+))?$/.exec(location.hash);
-  if (!m) return openExample(EXAMPLES[0], false);
+  const m = /^#(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)(?:,(90|150|210))?(?:,([a-z]+))?$/.exec(location.hash); here = location.hash;
+  if (!m) return visit('home', false);
   const ex = EXAMPLES.find(x => Math.abs(x.lat - m[1]) < 1e-4 && Math.abs(x.lon - m[2]) < 1e-4);
-  if (ex && (!m[3] || m[3] === '150')) return openExample(ex, false);
+  document.body.dataset.stop = 'film'; visit('film', false);
+  if (ex && (!m[3] || m[3] === '150')) return openExample(ex);
   $('lat').value = m[1]; $('lon').value = m[2]; $('half').value = String(((+m[3] || 150) / 30 - 1) / 2); mark(true, 13); country = null;
   if (PLACES[m[4]] && m[4] !== 'none') base = { saved: true, lat: +m[1], lon: +m[2] }, rules = m[4];
   $('form').requestSubmit();
 }
-addEventListener('hashchange', open);
+// Back and Forward move between the stops. A link to another field opens that field.
+const back = () => {
+  if (!location.hash) return visit('home', false);
+  const s = history.state;
+  // The same reading is still on the page: only the stop changes, and the square and the country stay as they are.
+  if (s?.visitor === visitor && s.run === run && base) { history.replaceState(s, '', here); return visit(s.stop, false); }
+  if (location.hash !== here) open();
+};
+addEventListener('popstate', back); addEventListener('hashchange', back);
 open();

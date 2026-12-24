@@ -8,33 +8,26 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='3' fill='%23123b46'/><path d='M5 0c0 6 6 5 6 16' stroke='%2378c4d4' stroke-width='3' fill='none'/><rect x='2' y='8' width='5' height='5' fill='none' stroke='%23ffd23f' stroke-width='1.5'/></svg>">
 <link rel="stylesheet" href="style.css">
 </head>
-<body>
-<header>
-  <div class="wrap">
-    <h1>Rivertook</h1>
-    <p class="lead">When a river takes a farm, whether the family keeps the land can depend on when and how the river moved. Forty years of free satellite pictures can show both.</p>
-  </div>
+<body data-stop="home">
+<header class="top">
+  <button type="button" class="logo" data-stop="home"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 0c0 6 6 5 6 16"/><rect x="2" y="8" width="5" height="5"/></svg>Rivertook</button>
+  <nav aria-label="Steps"><button type="button" data-stop="field"><i>1</i>Field</button><button type="button" data-stop="film" disabled><i>2</i>Film</button><button type="button" data-stop="answer" disabled><i>3</i>Answer</button><button type="button" data-stop="letter" disabled><i>4</i>Letter</button></nav>
+  <button type="button" class="how" data-stop="about">How it works</button>
 </header>
 <main>
-  <section class="examples" aria-labelledby="examples-title">
-    <h2 id="examples-title">Start with a real field</h2>
-    <div id="cards"></div>
+  <section id="home" data-on="home" class="on">
+    <canvas id="river" role="img" aria-label="A river in Peru, drawn from forty years of satellite pictures. It keeps moving across the land."></canvas>
+    <div id="farm" aria-hidden="true" hidden><span></span></div>
+    <div class="hello">
+      <h1 tabindex="-1">When a river moves, who keeps the land?</h1>
+      <p class="lead">It can depend on when and how the river moved. Forty years of free satellite pictures can show both.</p>
+      <div class="buttons"><button type="button" id="start">Guess when a river took a field</button><button type="button" id="mine">Check your own field</button></div>
+    </div>
+    <p id="river-year"><b></b><span>12 km of the Ucayali River in Peru, drawn from 39 real satellite pictures. The pale ground is where the river used to be.</span></p>
   </section>
 
-  <section class="film" id="film" aria-label="What the satellites saw">
-    <div class="screen" id="stage"><canvas id="screen" width="968" height="968" role="img" aria-label="Satellite picture of the field"></canvas>
-      <button type="button" id="spot" aria-label="The field. Use the arrow keys to move it to another spot." hidden><span id="nudge">Drag me anywhere</span></button>
-      <b id="year"></b>
-      <div class="views" role="group" aria-label="What to show" hidden><button type="button" data-view="photo" aria-pressed="true">Satellite</button><button type="button" data-view="water" aria-pressed="false">Water</button><button type="button" data-view="bank" aria-pressed="false">Whole bank</button></div>
-      <span id="saw"></span><p id="hint">Your field will appear here, one picture for each year.</p><div class="bar" hidden><i></i></div></div>
-    <div id="years"><div id="strip"></div><input id="scrub" type="range" min="0" max="0" value="0" aria-label="Year of the picture" disabled></div>
-    <div id="ticks" aria-hidden="true"></div>
-    <div class="said"><p id="verdict"></p><button type="button" id="play" hidden>Play again</button></div>
-    <p class="key"><span id="key"></span><a href="#answer" id="more" hidden>See the full answer</a></p>
-  </section>
-
-  <section class="ask" aria-labelledby="pick-title">
-    <h2 id="pick-title">Or mark your own field</h2>
+  <section data-on="field" class="ask" aria-labelledby="pick-title">
+    <h2 id="pick-title" tabindex="-1">Mark your own field</h2>
     <form id="search" role="search">
       <label class="hide" for="q">Search for a place</label>
       <input id="q" type="search" placeholder="Search for a town or village" autocomplete="off">
@@ -44,7 +37,7 @@
     <div id="found" aria-live="polite" hidden></div>
   </section>
 
-  <section class="pick" aria-label="Map">
+  <section data-on="field" class="pick" aria-label="Map">
     <div id="map" tabindex="0" role="application" aria-label="Map. Arrow keys move it, plus and minus zoom, and Enter marks the field in the middle."><p class="slow">Loading the map…</p><div class="under"></div><div class="tiles"></div><div class="labels"></div><div class="mark" hidden></div><div class="cross"></div>
       <div class="zoom"><button type="button" class="in" aria-label="Zoom in"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg></button><button type="button" class="out" aria-label="Zoom out"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12"/></svg></button></div>
       <p class="credit">Sentinel-2 cloudless 2023 by <a href="https://s2maps.eu">EOX</a> · Names &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a></p></div>
@@ -61,8 +54,30 @@
     </div>
   </section>
 
-  <section id="answer" aria-label="The full answer" aria-live="polite"></section>
-  <section id="take" aria-labelledby="take-title" hidden>
+  <section data-on="field" class="examples" aria-labelledby="examples-title">
+    <h2 id="examples-title">Or open a real one</h2>
+    <div id="cards"></div>
+  </section>
+
+  <section data-on="film" class="film" id="film" aria-labelledby="place">
+    <div class="screen" id="stage"><canvas id="screen" width="968" height="968" role="img" aria-label="Satellite picture of the field"></canvas>
+      <button type="button" id="spot" aria-label="The field. Use the arrow keys to move it to another spot." hidden><span id="nudge">Drag me anywhere</span></button>
+      <b id="year"></b>
+      <div class="views" role="group" aria-label="What to show" hidden><button type="button" data-view="photo" aria-pressed="true">Satellite</button><button type="button" data-view="water" aria-pressed="false">Water</button><button type="button" data-view="bank" aria-pressed="false">Whole bank</button></div>
+      <span id="saw"></span><p id="hint">Your field will appear here, one picture for each year.</p><div class="bar" hidden><i></i></div></div>
+    <div class="panel">
+      <h2 id="place" tabindex="-1"></h2>
+      <p id="verdict" aria-live="polite"></p>
+      <p id="aside"></p>
+      <div class="buttons"><button type="button" class="strong" id="check" hidden></button><button type="button" class="strong" id="more" hidden>See the full answer</button><button type="button" id="next" hidden></button><button type="button" id="play" hidden>Play again</button><button type="button" id="skip" hidden>Just show me</button></div>
+      <p class="key" id="key"></p>
+    </div>
+    <div id="years"><div id="strip"></div><input id="scrub" type="range" min="0" max="0" value="0" aria-label="Year of the picture" disabled></div>
+    <div id="ticks" aria-hidden="true"></div>
+  </section>
+
+  <section id="answer" data-on="answer" aria-label="The full answer" tabindex="-1"></section>
+  <section id="take" data-on="letter" aria-labelledby="take-title" hidden>
     <h2 id="take-title">Take it to the land office</h2>
     <form id="letter-form">
       <p>This letter asks the office to check the dates. What you type stays on this page.</p>
@@ -77,7 +92,7 @@
     <article id="paper"></article>
   </section>
 
-  <section class="about" id="about" aria-label="About this page">
+  <section data-on="about" class="about" id="about" aria-label="About this page">
     <div><h2>Why the date matters</h2>
       <p>One published estimate says that rivers displace <a href="https://www.frontiersin.org/journals/water/articles/10.3389/frwa.2025.1634249/full">roughly 200,000 people a year</a> in the Ganges, Brahmaputra and Meghna delta alone.</p>
       <p>Land papers show who owned a field, not when it left or came back. In <a href="https://supremecourt.gov.bd/resources/documents/2102331_CR_998_2022.pdf">one court case in Bangladesh</a>, the family and the government were 40 years apart on the year the land returned.</p>
@@ -91,7 +106,7 @@
       <p>It cannot tell a river from a lake or the sea, and no court or land office has reviewed it. <a href="https://github.com/rayyankah/rivertook">The method and the results are on GitHub</a>.</p></div>
   </section>
 </main>
-<footer>
+<footer data-on="field about">
   <p>This page never says who owns land. It dates the place you mark, and cannot know that the place is your plot. Your readings are kept only in this browser. The place you mark is sent to the satellite archive, the map server and the country lookup, and a name you search for goes to the place search.</p>
   <p>Pictures: Landsat, courtesy of the U.S. Geological Survey, read through Microsoft Planetary Computer. Map: Sentinel-2 cloudless 2023 by EOX IT Services (contains modified Copernicus Sentinel data, CC BY-NC-SA 4.0), names from OpenStreetMap. Place search: Open-Meteo. Country lookup: OpenStreetMap Nominatim.</p>
 </footer>
