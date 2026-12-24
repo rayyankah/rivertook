@@ -1,6 +1,6 @@
 // A short letter to a land office, in the language of the reader. It states what the pictures show and asks for a
 // check. It never claims the land.
-export const LANGUAGES = { en: 'English', bn: 'বাংলা (Bangla)', es: 'Español (Spanish)' };
+export const LANGUAGES = { en: 'English', bn: 'Bangla', es: 'Spanish' };
 const LOCALE = { en: 'en-GB', bn: 'bn-BD', es: 'es' };
 const TEXT = {
   en: {
