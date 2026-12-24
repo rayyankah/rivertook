@@ -278,7 +278,7 @@ function checks(r, n) {
 function answer() {
   const r = result, box = el('div', '', 'sheet'), changes = r.changes || [], place = PLACES[rules], at = spotPlace(), seen = pictures.filter(p => !p.hidden);
   const today = new Date(), head = el('div', '', 'printhead');
-  head.append(el('b', 'When the River Moved: what the satellites saw at one place'), el('span', `Place ${at.lat}, ${at.lon}, a square of ${metres(base.half)} m. Printed on ${nice(`${today.getFullYear()}-${today.getMonth() + 1}-${today.getDate()}`)}${base.saved ? ` from pictures saved on ${nice(base.saved)}` : ''}. Anyone can repeat this reading at the same place.`));
+  head.append(el('b', 'Rivertook: what the satellites saw at one place'), el('span', `Place ${at.lat}, ${at.lon}, a square of ${metres(base.half)} m. Printed on ${nice(`${today.getFullYear()}-${today.getMonth() + 1}-${today.getDate()}`)}${base.saved ? ` from pictures saved on ${nice(base.saved)}` : ''}. Anyone can repeat this reading at the same place.`));
   box.append(head);
   const cols = el('div', '', 'cols'), cannot = why => box.append(el('h2', 'We cannot give dates for this spot.'), el('p', why, 'lede'));
   const unknown = lostCountry && rules === 'none';

@@ -1,4 +1,4 @@
-# Five minutes with When the River Moved
+# Five minutes with Rivertook
 
 Open the page. No account, no key, nothing to install. The four examples are saved in the page, so they work even if the satellite archive is down.
 

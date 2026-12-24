@@ -15,8 +15,8 @@ input::placeholder{color:var(--soft);opacity:1}label{font-size:var(--small);colo
 :focus-visible,#years:focus-within:has(:focus-visible){outline:3px solid var(--deep);outline-offset:3px}
 
 /* Page */
-header{background:var(--deep);color:#fff;padding:14px 20px 16px}.wrap{max-width:1160px;margin:auto;display:grid;grid-template-columns:1fr 1fr;gap:8px 28px;align-items:center}
-h1{font-size:26px;line-height:1.15;letter-spacing:-.015em}.lead{color:#d6e8ec;font-size:16px;line-height:1.45}
+header{background:var(--deep);color:#fff;padding:24px 20px 26px}.wrap{max-width:1160px;margin:auto;display:grid;grid-template-columns:1fr 1fr;gap:8px 28px;align-items:center}
+h1{font-size:42px;line-height:1.08;letter-spacing:-.025em}.lead{color:#d6e8ec;font-size:18px;line-height:1.45}
 main{max-width:1200px;margin:auto;padding:22px 20px 32px;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto 1fr auto;gap:24px 28px;align-items:start}
 main h2{font-size:20px;line-height:1.3;margin-bottom:10px}
 .examples{grid-area:1/1}.ask{grid-area:2/1}.film{grid-area:1/2/3/3;scroll-margin-top:16px}.pick{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);gap:28px;align-items:center}#answer{grid-column:1/-1}
@@ -79,7 +79,7 @@ footer{max-width:1200px;margin:auto;padding:0 20px 44px;color:var(--soft);font-s
 .printhead{display:none}
 
 @media(max-width:900px){
-  :root{--small:16px}.wrap,main{grid-template-columns:minmax(0,1fr)}main{grid-template-rows:none;padding:20px 16px 28px;gap:28px}header{padding:14px 16px 16px}h1{font-size:24px}
+  :root{--small:16px}.wrap,main{grid-template-columns:minmax(0,1fr)}main{grid-template-rows:none;padding:20px 16px 28px;gap:28px}header{padding:22px 16px 24px}h1{font-size:34px}
   .examples,.film,.ask,.pick{grid-area:auto;min-width:0}.pick{grid-template-columns:minmax(0,1fr);gap:12px;margin-top:-16px}
   #cards{display:flex;overflow-x:auto;scroll-snap-type:x proximity;margin:0 -16px;padding:0 16px 8px;scroll-padding:16px}.card{flex:0 0 272px;scroll-snap-align:start}
   .screen{height:min(calc(100vw - 32px),56vh)}#map{height:340px}
