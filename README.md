@@ -42,6 +42,8 @@ The four examples open at once from pictures saved in `examples/`. The answer is
 
 ## How it works
 
+![Diagram: mark a field, get one picture a year, read land or water, fit a history, test it, then give two dates or no date](docs/images/how.png)
+
 1. **Find the season.** Rivers are wider in flood, so it compares only the same three months of each year, chosen by which months give the most clear years.
 2. **Read each year.** Water reflects green light and absorbs short infrared. Cloud, shadow and snow are left out. So are pictures that the archive marks as Tier 2, because they can lie far from where they belong.
 3. **Fit the history.** It finds the best-fitting order of land and water, with a price on every change, so one odd picture is not a flood of false dates.
