@@ -6,6 +6,8 @@ Mark a field beside any river. The page reads forty years of free satellite pict
 
 **Live page:** [rayyankah.github.io/rivertook](https://rayyankah.github.io/rivertook/)
 
+**Video:** [watch the film](https://youtu.be/gSjb4tUsOxc), 2 minutes 48 seconds.
+
 **Judges:** [five minutes with the page](docs/JUDGES.md).
 
 ![The first screen: a real river in Peru, drawn from forty years of satellite pictures](docs/images/home.jpg)
